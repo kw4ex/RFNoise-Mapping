@@ -6,7 +6,7 @@
 
 ![Control panel](images/panel.png)
 
-> **Honest status:** RFI Trail 2.0.0 is a **testing release**. It has run on a Windows 11 PC and an Apple-silicon MacBook with a real ANAN-7000DLE MkIII and a real FLEX-6700, and, in its RF Noise Map days, with a real SDRplay RSP1 and Hermes Lite 2. RTL-SDR dongles and CAT radios (Icom, Yaesu, Kenwood, Elecraft) have been tried only against simulated radios. A full real-world noise-hunting drive is the next milestone. Section 11 says plainly where things are proven and where they are not.
+> **Honest status:** RFI Trail 2.0.0 is a **testing release**. It has run on a Windows 11 PC and an Apple-silicon MacBook with a real ANAN-7000DLE MkIII and a real FLEX-6700, and, in its RF Noise Map days, with a real SDRplay RSP1 and Hermes Lite 2. From 2.0.0k an RTL-SDR Blog V3 dongle has also been used on the Mac, on FM broadcast, weather and VHF/UHF; HF with the dongle, and CAT radios (Icom, Yaesu, Kenwood, Elecraft), have been tried only against simulated radios. A full real-world noise-hunting drive is the next milestone. Section 11 says plainly where things are proven and where they are not.
 
 ---
 
@@ -280,7 +280,7 @@ Being straight about these is part of the job:
 
 - **Not yet proven on a long real drive.** A full noise-hunting drive with results checked against a known source is still ahead.
 - **Levels are relative until you calibrate.** Readings are dBFS (relative to the radio's full scale), good for comparing places and bands. Each slot has a calibration offset so you can show dBm once you calibrate against a known signal; they are not for proving compliance.
-- **Real-radio testing so far:** ANAN-7000DLE MkIII, FLEX-6700, and (in earlier versions) SDRplay RSP1 and Hermes Lite 2. **RTL-SDR dongles and CAT radios are untested on real hardware.**
+- **Real-radio testing so far:** ANAN-7000DLE MkIII, FLEX-6700, and (in earlier versions) SDRplay RSP1 and Hermes Lite 2. An **RTL-SDR Blog V3** has been tried on the Mac (FM broadcast, weather, VHF/UHF; HF not judged yet). **CAT radios are untested on real hardware.**
 - **Platforms:** the Windows installer has run on one Windows 11 PC and the Mac installer on one Apple-silicon MacBook; an Intel Mac has not been tried. The Windows installer is not code-signed, so SmartScreen shows a warning (More info, Run anyway); it is plain text you can read in Notepad.
 - **Only one program can use a radio at a time** (close Thetis, SDR Console and similar first). Network radios need Windows to allow their data through the firewall; the installer offers to do that.
 - **The RSP1 measures in turn.** Slots on one SDRplay are taken one after another, so at high speed dots end up farther apart than you set.
@@ -292,7 +292,7 @@ Being straight about these is part of the job:
 ## 12. What comes next
 
 1. **A real field test write-up** — a known noisy pole, mapped, found and photographed.
-2. **Real-hardware tests** of RTL-SDR dongles and CAT radios.
+2. **More real-hardware tests**: RTL-SDR dongles on HF and CB with a suitable antenna, and CAT radios.
 3. **Comparing two drives** (before and after the utility's repair) on the same map.
 4. **A walk-around mode** for the final handheld stage.
 5. **Noise-blanker and notch filters**, and stereo FM.

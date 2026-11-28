@@ -1,9 +1,9 @@
-RFI Trail 2.0.0j - Mac
+RFI Trail 2.0.0k - Mac
 ================================================================
 Design and on-air testing by KW4EX. No warranty. Use at your own risk.
 Not made or approved by SDRplay, Apple or any radio maker.
 
-This Mac version has been used on an Apple-silicon MacBook (ANAN and SDRplay radios).
+This Mac version has been used on an Apple-silicon MacBook (ANAN and SDRplay radios, and an RTL-SDR Blog V3 dongle).
 It has not yet been tried on an Intel Mac or on a long drive. Reports are welcome: send them to KW4EX.
 
 ABOUT RFI TRAIL
@@ -24,7 +24,7 @@ ABOUT RFI TRAIL
   available for CAT/Flex slots yet.
   Neither the CAT radio table nor the Flex support has been checked on real radios yet.
 
-WHAT IS NEW SINCE 2.0.0a (versions b to j)
+WHAT IS NEW SINCE 2.0.0a (versions b to k)
   - The Desktop icon now starts the program in a way macOS 27 does not stop. It also checks for a
     copy that is already running (or a different version, or a stuck one) and tells you what it found.
     If the window says "Lost contact with program", read ~/Library/Logs/RFI_Trail.log.
@@ -35,7 +35,11 @@ WHAT IS NEW SINCE 2.0.0a (versions b to j)
   - GPS wording now fits whichever phone app you use (GPS2IP, NMEA Gps...). "Hide unused" hides slots with no radio.
   - Point at anything and press ? for help. The top bar and the Compact and Car views are tidier (no wrapping or overlap).
   - Map pages: the boxes fold up to their title, and the colour bar is a two-handle slider for Min and Max.
-    The full list is in docs/release-notes/v2.0.0j.md.
+    The full list is in docs/release-notes/v2.0.0k.md.
+  - RTL-SDR dongles have the full live view (spectrum, waterfall, zoom, sound, squelch, gain). There is no Live button any more:
+    every radio that can listen is live all the time, and where two slots share one tuner you touch the slot you want.
+    FM broadcast plays in wide FM by itself. The dongle's centre spike no longer fools the meter. No more sound dropouts.
+    The user guide has a new section, "Best use".
   - Phone and tablet access is on by default: scan the QR code on the main screen (see the user guide).
     If the Mac asks whether to allow incoming connections, choose Allow.
 
@@ -46,7 +50,7 @@ WHAT YOU NEED
     library (the installer offers to help). Practice mode and maps need neither.
 
 INSTALL - STEP BY STEP
-  1. You need the Mac download: RFI_Trail_Mac_v2.0.0j (a folder, or the zip of the same name).
+  1. You need the Mac download: RFI_Trail_Mac_v2.0.0k (a folder, or the zip of the same name).
   2. If it is a zip, open Downloads and double-click it to unzip it. Keep the folders
      "mac" and "app" together.
   3. Open the "mac" folder. Right-click  Install_RFI_Trail.command  and choose Open,

@@ -240,8 +240,10 @@ button.sm{font-size:13px;padding:4px 9px}
 .slbox .slh select.slR{font-size:12px;padding:2px 4px}
 .slbox .slhr{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .slbox:not([data-rad="hl2"]):not([data-rad="anan"]) .hlonly{display:none !important}
-.slbox:not([data-rad="sdrplay"]) .sdonly{display:none !important}
+.slbox:not([data-pan="1"]) .sdonly{display:none !important}
 .slbox[data-flex="1"] .zoomsp.hlonly{display:inline-flex !important}
+.slbox[data-frame="1"] .zoomsp.hlonly{display:inline-flex !important}
+.slbox:not([data-flex="1"]) .zoomsp .slCtr,.slbox:not([data-flex="1"]) .zoomsp .chk{display:none !important}
 button.slLive.on{background:#1e8e3e;border-color:#1e8e3e;color:#fff}
 button.slLock.on{background:#d93025;border-color:#b3261e;color:#fff;font-weight:700}
 .slbox .slview{position:relative}
@@ -271,9 +273,11 @@ body.compact .slbox:not(.empty) .slbottom .slleft,body.compact .slbox:not(.empty
 body.compact .slbox:not(.empty) .slbottom{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
 body.compact .slbox:not(.empty) .slbottom .slsnd.nosnd{display:none !important}
 body.compact .slbox:not(.empty) .slbottom .slwid{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
-body.compact .slbox:not(.empty) .slbottom .slSqV,body.compact .slbox:not(.empty) .slbottom .slwid .mut,body.compact .slbox:not(.empty) .slbottom .slsnd>label{display:none}
+body.compact .slbox:not(.empty) .slbottom .slwid .mut{display:none}
+body.compact .slbox:not(.empty) .slbottom .slsnd>label{display:inline;font-size:12px}      /* 2.0.0k: the Squelch label and its value stay visible in the compact view */
+body.compact .slbox:not(.empty) .slbottom .slSqV{display:inline-block;min-width:4.2ch;font-size:12px}
 body.compact .slbox:not(.empty) .slbottom .slVol{width:54px !important}
-body.compact .slbox:not(.empty) .slbottom .slSq{width:40px !important}
+body.compact .slbox:not(.empty) .slbottom .slSq{width:52px !important}
 body.compact .slbox:not(.empty) .slbottom .slF{width:76px !important}
 body.compact .slbox:not(.empty) .slbottom .slW{width:46px !important}
 body.compact .slbox:not(.empty) .slbottom button.sm{padding:2px 7px}
@@ -809,6 +813,7 @@ body.only-slot #pracBanner{display:none !important}
   <div class="row" style="align-items:center;gap:10px;margin-top:4px">
    <label class="mut" style="margin:0" title="How often the Hermes pictures refresh. Smooth uses more of the computer and the network.">Hermes picture</label><select id="viewSpd" class="sm" onchange="viewSpeed(this.value)"><option value="smooth">Smooth</option><option value="normal" selected>Normal</option><option value="light">Light (saves effort)</option></select>
    <label class="chk" title="Show or hide the S-meter in the lower right of each slot. The Highest meter in the top bar stays."><input type="checkbox" id="mShow" onchange="meterShow(this.checked)" checked> <span><b>S-meters</b> in the slots</span></label>
+   <label class="chk" title="Which way the two-finger swipe (or mouse wheel) tunes. Ticked: swiping UP raises the frequency, swiping DOWN lowers it. Untick for the other way round."><input type="checkbox" id="wheelRev" onchange="wheelRevSet(this.checked)"> <span><b>Swipe up = frequency up</b> <span class="mut">(trackpad and mouse wheel)</span></span></label>
    <label class="chk" title="Tick to hide the slots that have no radio assigned, here and in the top bar and meters, so only the slots in use are shown. Untick to see them all again. You can always give a slot a radio in Hardware setup (Slots)."><input type="checkbox" id="hideEmpty" onchange="hideEmptySet(this.checked)"> <span><b>Hide unused slots</b></span></label>
    <button class="sm" id="bSlCompact" onclick="slCompact()" title="All four slots on one screen: pictures only">Compact view (all 4 on one screen)</button>
    <button class="sm" id="bSlStop" onclick="slStop()" style="display:none" title="Lets other programs use the radio. Press Start live view (above the slots) to take it back.">&#9632; Free the radios for other programs</button>
@@ -1307,7 +1312,7 @@ async function findHl2(){
 function hl2GainReset(){ $("hl2g").value=15; gainChanged("hl2"); }
 
 /* ---------- slots: four live panadapters ---------- */
-const PAGE_VER="2.0.0j";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
+const PAGE_VER="2.0.0k";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
 
 /* ----- sound settings (2.0.0a): AGC-off volume, AGC strength, AGC recovery speed ----- */
 let AUDIO_T=null, audioTimer=0;
@@ -1349,7 +1354,11 @@ function SLIDX(el){ const b=el.closest(".slbox"); return b?[...document.querySel
 function flexCenter(i){ if(i<0||!slIsFlex(i)) return; const p=slp(i); p.fctr=Math.floor(Date.now()/1000); slpSave(); chEdited(); }
 function flexFollow(i,on){ if(i<0||!slIsFlex(i)) return; const p=slp(i); p.ffollow=!!on; slpSave(); chEdited(); }
 function flexSpanTxt(k){ return "showing "+(k>=1000?(k/1000).toFixed(1)+" MHz":(k<10?k.toFixed(1):Math.round(k))+" kHz"); }
-function flexZoomBy(i,steps){ if(i<0||!slIsFlex(i)) return; const p=slp(i), d=slotEl(i), zs=d.querySelector(".slzoom"); const pos=Math.max(0,Math.min(32,flexPosOf(p.fspan||200)+steps)); p.fspan=flexSpanOf(pos); zs.value=String(pos); slpSave(); const sp=d.querySelector(".slspan"); if(sp) sp.textContent=flexSpanTxt(p.fspan); chEdited(); }
+function flexZoomBy(i,steps){ if(i<0) return;
+  if(!slIsFlex(i)){                                        // Hermes / ANAN / SDRplay / RTL: the zoom is in the picture itself
+    const p=slp(i), d=slotEl(i), zs=d.querySelector(".slzoom"); const pos=Math.max(0,Math.min(16,slzPos(p.zoom)+steps*2)); p.zoom=slzOf(pos); zs.value=String(pos); slpSave();
+    if(d._f){ const sp=d.querySelector(".slspan"); if(sp) sp.textContent=slzSpanTxt(d._f.rate,p.zoom); slDraw(i,d._f,true); }
+    return; } const p=slp(i), d=slotEl(i), zs=d.querySelector(".slzoom"); const pos=Math.max(0,Math.min(32,flexPosOf(p.fspan||200)+steps)); p.fspan=flexSpanOf(pos); zs.value=String(pos); slpSave(); const sp=d.querySelector(".slspan"); if(sp) sp.textContent=flexSpanTxt(p.fspan); chEdited(); }
 const slzOf=v=>Math.pow(2,(+v||0)/4);            // slider 0..16 -> zoom 1x..16x, smooth steps
 const slzPos=z=>Math.round(4*Math.log2(Math.max(1,+z||1)));
 function slzSpanTxt(rate,z){ const spn=rate/z; return "showing "+(spn>=1e6?(spn/1e6).toFixed(1)+" MHz":Math.round(spn/1e3)+" kHz")+" of band"; }
@@ -1365,7 +1374,7 @@ function slRadioFor(i,f){ const sel=(rowEl("cr",i)||{}).value||"auto"; if(sel===
 
 /* ----- building the four panels ----- */
 function slotHTML(i){ return '<div class="slh"><span><b class="slt">Slot '+(i+1)+'</b> <span class="slf"></span> <button class="sm slPop" title="Open this slot in its own browser tab, as big as you like (up to four tabs)" onclick="slPopOut('+i+')">Pop out</button> <button class="sm slLock" title="Locks the frequency so it cannot be changed by accident (clicks, wheel, arrow keys, memories)">&#128275; Lock</button> <button class="sm slMtrBtn" title="Brings this slot S-meter back to its usual place and size if it is hidden or lost. Press again to hide it.">Meter</button> <button class="sm slVfo" title="Show or hide the big frequency readout on this picture. Drag it anywhere on the picture; drag its bottom-right corner to make the numbers bigger or smaller.">Big VFO</button><span class="hlonly zoomsp"><label>Zoom</label><button class="sm slZm" title="Zoom out: show a wider part of the band" onclick="flexZoomBy(SLIDX(this),-2)">&minus;</button><input type="range" class="slzoom" min="0" max="16" step="1" value="0" style="width:90px" title="Zoom the picture. For a Flex the radio itself narrows its panadapter, so you see more detail. Hold Ctrl (or pinch on a trackpad) and use the wheel on the picture for the same thing."><button class="sm slZp" title="Zoom in: show a narrower part of the band" onclick="flexZoomBy(SLIDX(this),2)">+</button> <button class="sm slCtr" title="Put the tuned frequency in the middle of the picture" onclick="flexCenter(SLIDX(this))">Centre</button> <label class="chk" style="margin:0" title="Off: the picture stays still while you click or drag to tune inside it, and moves only when you tune off the edge or press Centre. On: the picture always keeps the tuned signal in the middle."><input type="checkbox" class="slFollow" onchange="flexFollow(SLIDX(this),this.checked)"> Keep centred</label><span class="mut slspan"></span></span></span><span class="slhr"><span class="slv"></span><span class="bar slbar"><i></i></span> <label>Radio</label><select class="sm slR" title="Which radio measures this slot. Off skips the slot. Pick a radio to switch a slot on."><option value="off">Off (skip this slot)</option><option value="hl2">Hermes</option><option value="anan">ANAN</option><option value="sdrplay">SDRplay</option></select>'+
- '<button class="sm slLive" style="display:none" title="The SDRplay has one tuner, so only one SDRplay slot can be live (kept on its frequency, with a fast picture). The other SDRplay slots refresh slowly until you press their Live button.">Live</button>'+
+ '<button class="sm slLive" style="display:none" title="Each radio has one tuner, so only one slot per radio can be live (kept on its frequency, with a fast picture). The other slots on that radio keep their last picture until you press their Live button.">Live</button>'+
  '</span></div>'+
  '<div class="slview"><canvas class="slsp"></canvas><canvas class="slwf"></canvas><div class="slmsg"></div></div>'+
  '<div class="slbottom"><div class="slleft">'+
@@ -1377,7 +1386,7 @@ function slotHTML(i){ return '<div class="slh"><span><b class="slt">Slot '+(i+1)
  '<option value="0.001">1 Hz</option><option value="0.01">10 Hz</option><option value="0.1">100 Hz</option><option value="0.5">500 Hz</option><option value="1">1 kHz</option><option value="5">5 kHz</option>'+
  '<option value="10">10 kHz</option><option value="100">100 kHz</option><option value="1000">1 MHz</option></select>'+
 '<label>Mode</label><select class="sm slsMode" title="Which side of the frequency is measured and listened to: LSB below it, USB above it, AM / SAM / NFM both sides"><option>AM</option><option>SAM</option><option>USB</option><option>LSB</option><option>NFM</option></select>'+
- '<span class="slsnd" style="display:none"><span class="slsico" title="Sound">&#128266;</span><span class="mut slNoSnd">No sound from this radio (RTL-SDR slots are readings only). Hermes, ANAN, SDRplay and Flex (Control mode) slots can be listened to and recorded.</span>'+
+ '<span class="slsnd" style="display:none"><span class="slsico" title="Sound">&#128266;</span><span class="mut slNoSnd">No sound from this radio. Hermes, ANAN, SDRplay, RTL-SDR and Flex (Control mode) slots can be listened to and recorded.</span>'+
  '<input type="range" class="slVol" min="0" max="100" step="1" style="width:96px" title="Raise the volume above 0 to hear this slot. Any number of slots can play together.">'+
  '<button class="sm slMute" title="Silences this slot without losing its volume setting. When muted the button reads Listen: press it to hear the slot again.">Mute</button>'+
  '<button class="sm slJacks" style="display:none" title="Flex only: silences the radio\'s own speaker, headphone and line-out jacks (the sound you hear from the radio itself). It applies to the whole radio and is remembered. The sound in this program is not affected.">Mute radio speaker</button>'+
@@ -1440,7 +1449,7 @@ function slotTune(i,p,delay){ const cm=rowEl("cm",i); if(!cm) return;
   if(p.mhz!==undefined){ cm.value=p.mhz; if(String(p.mhz).trim()!==""&&!(+rowEl("cb",i).value>0)) rowEl("cb",i).value=5; }
   if(p.bw!==undefined) rowEl("cb",i).value=p.bw;
   if(p.radio!==undefined) rowEl("cr",i).value=p.radio;
-  if(p.mhz!==undefined&&+p.mhz>0){ const dd=slotEl(i); if(dd&&dd._f&&dd._rad!=="sdrplay"){ dd._tuneOv={hz:Math.round(+p.mhz*1e6),t:Date.now()}; try{ slDraw(i,dd._f,true); }catch(e){} } }
+  if(p.mhz!==undefined&&+p.mhz>0){ const dd=slotEl(i); if(dd&&dd._f&&!dd._pan){ dd._tuneOv={hz:Math.round(+p.mhz*1e6),t:Date.now()}; try{ slDraw(i,dd._f,true); }catch(e){} } }
   if(p.mode!==undefined){ const cd=rowEl("cmd",i); if(cd) cd.value=p.mode; }
   radiosFollowSlots(); clearTimeout(slTuneTimer); slTuneTimer=setTimeout(slPush,delay||250); slPanSync(i,true); }
 let slTuneTimer=null, slUndo=null;
@@ -1489,7 +1498,9 @@ function vfoMake(host,st,save,defFs){
 function snapMHz(hz,stepKhz){ const sh=Math.max(1,Math.round((+stepKhz||1)*1000)); return Math.max(0.001,Math.round(Math.round(hz/sh)*sh)/1e6); }
 function vfoText(hz){ if(!(hz>0)) return "-"; const r=Math.round(hz), m=Math.floor(r/1e6), k=Math.floor((r%1e6)/1e3), h=r%1e3; return m+"."+String(k).padStart(3,"0")+"."+String(h).padStart(3,"0"); }
 function vfoSet(b,hz){ if(!b) return; const t=vfoText(hz), n=b.querySelector(".vfon"); if(n.textContent!==t){ n.textContent=t; b._place&&b._place(); } }
-function wheelDir(e){ return (e.deltaY<0?1:-1)*(e.webkitDirectionInvertedFromDevice?-1:1); }
+let WHEEL_REV=(()=>{ try{ const v=localStorage.getItem("ntWheelRev"); if(v==="1"||v==="0") return v==="1"; }catch(e){} return /Mac/i.test(navigator.platform||navigator.userAgent||""); })();   // on a Mac two-finger "swipe up" is reported as scrolling down, so tuning is reversed unless you turn it off
+function wheelRevSet(on){ WHEEL_REV=!!on; const c=$("wheelRev"); if(c) c.checked=WHEEL_REV; try{ localStorage.setItem("ntWheelRev",WHEEL_REV?"1":"0"); }catch(e){} }
+function wheelDir(e){ return (e.deltaY<0?1:-1)*(e.webkitDirectionInvertedFromDevice?-1:1)*(WHEEL_REV?-1:1); }
 function slotInit(i,d){ const q=s=>d.querySelector(s), p=slp(i);
   const fi=q(".slF"), wi=q(".slW"), ri=q(".slR"), st=q(".slStep"), ms=q(".slsMode"), cv=q(".slsp");
   { const ms=p.mtr||(p.mtr={}), mh=q(".slmtr"); if(mh){ meterFloat(mh,d,ms,slpSave); q(".slMtrBtn").onclick=()=>{ const r=mh.getBoundingClientRect(), hr=d.getBoundingClientRect(), lost=r.width<10||r.right<hr.left+20||r.left>hr.right-20||r.bottom<hr.top+20||r.top>hr.bottom-20;
@@ -1507,43 +1518,44 @@ function slotInit(i,d){ const q=s=>d.querySelector(s), p=slp(i);
   wi.onchange=()=>{ if(+wi.value>0){ slotTune(i,{bw:wi.value}); if((d._rad==="hl2"||d._rad==="anan")&&p.bwsel==="match") setTimeout(()=>slsMode(i),400); } };
   ri.onchange=()=>slotTune(i,{radio:ri.value});
   q(".slLive").onclick=()=>slLive(i);
+  { const auto=()=>{ if(isSdSlot(i)&&slLiveOf(radOf(i))!==i&&!SL.liveBusy) slLive(i,true); }; d.addEventListener("pointerdown",auto,true); d.addEventListener("focusin",auto); }      /* a radio has one tuner: the slot you touch is the one it serves, with no button to press */
   q(".slLock").onclick=()=>{ p.lock=!p.lock; slpSave(); toast(p.lock?"&#128274; Slot "+(i+1)+" locked at "+(rowEl("cm",i).value||"?")+" MHz":"&#128275; Slot "+(i+1)+" unlocked",2500); };
   { const bd=q(".slBand"); bd.innerHTML='<option value="">Band…</option>'+PAN_BANDS.map((b,k)=>`<option value="${k}">${b[0]}</option>`).join("");
     bd.onchange=()=>{ if(bd.value==="")return; const b=PAN_BANDS[+bd.value]; bd.value=""; const m=SLMODE[b[3]]||b[3];
-      if(d._rad==="sdrplay"){ if(p.lock){ slotTune(i,{mhz:"x"}); return; } p.pmode=b[3]; p.pbw=PAN_BW_DEF[b[3]]; p.pc=b[1]*1e6; p.prate=b[4];
+      if(d._pan){ if(p.lock){ slotTune(i,{mhz:"x"}); return; } p.pmode=b[3]; p.pbw=PAN_BW_DEF[b[3]]; p.pc=b[1]*1e6; p.prate=b[4];
         if(q(".slWide").checked){ const need=(b[6]-b[5])*1e6/0.84; p.prate=PAN_SPANS.find(x=>x>=need)||PAN_SPANS[PAN_SPANS.length-1]; p.pc=(b[5]+b[6])/2*1e6;
           if(Math.abs(b[2]*1e6-p.pc)>0.42*p.prate) p.pc=b[2]*1e6; if(need>PAN_SPANS[PAN_SPANS.length-1]) toast("The "+b[0]+" band is wider than the largest view (8 MHz), so you are seeing the middle part of it.",7000); }
         slpSave(); d._wfclear=true; }
       else { p.zoom=1; q(".slzoom").value="0"; slpSave(); }
       slotTune(i,{mhz:String(b[2]),mode:m}); }; }
   { q(".slWide").checked=localStorage.getItem("ntPanWide")==="1"; q(".slWide").onchange=()=>{ try{localStorage.setItem("ntPanWide",q(".slWide").checked?"1":"0");}catch(e){} };
-    const ce=q(".slCen"), shiftC=f=>{ const P=slPanParams(i); p.pc=Math.max(1e4,Math.round(P.center+f*P.rate)); slpSave(); slPanPost({center:p.pc}); };
-    ce.onchange=()=>{ const v=parseFloat(ce.value); if(v>0){ p.pc=Math.round(v*1e6); slpSave(); slPanPost({center:p.pc}); } };
+    const ce=q(".slCen"), shiftC=f=>{ const P=slPanParams(i); p.pc=Math.max(1e4,Math.round(P.center+f*P.rate)); slpSave(); slPanPost({center:p.pc},d._rad); };
+    ce.onchange=()=>{ const v=parseFloat(ce.value); if(v>0){ p.pc=Math.round(v*1e6); slpSave(); slPanPost({center:p.pc},d._rad); } };
     q(".slCL").onclick=()=>shiftC(-0.25); q(".slCR").onclick=()=>shiftC(0.25);
-    q(".slCC").onclick=()=>{ p.pc=Math.round((parseFloat(rowEl("cm",i).value)||0)*1e6); slpSave(); slPanPost({center:p.pc}); };
+    q(".slCC").onclick=()=>{ p.pc=Math.round((parseFloat(rowEl("cm",i).value)||0)*1e6); slpSave(); slPanPost({center:p.pc},d._rad); };
     const sp=q(".slSpanS"); sp.value=String(Math.max(0,PAN_SPANS.indexOf(p.prate||2000000)));
-    sp.oninput=()=>{ p.prate=PAN_SPANS[+sp.value]; q(".slSpanT").textContent=panSpanTxt(p.prate); slpSave(); d._wfclear=true; slPanPost({rate:p.prate}); }; }
-  { const ga=q(".gAuto"); ga.checked=!!p.autoGain; ga.onchange=()=>{ p.autoGain=ga.checked; slpSave(); q(".gIfS").disabled=q(".gRfS").disabled=ga.checked; slPanPost({auto_gain:ga.checked}); };
-    q(".gReset").onclick=()=>{ $("ifgr").value=40; $("rfgr").value=0; p.autoGain=false; ga.checked=false; slpSave(); q(".gIfS").disabled=q(".gRfS").disabled=false; gainSync(); slGainSoon("sdr"); slPanPost({auto_gain:false,if_gain:40,rf_state:0}); }; }
-  { const sq=q(".slSq"); sq.value=String(p.sq===undefined?-120:p.sq); sq.oninput=()=>{ p.sq=+sq.value; q(".slSqV").textContent=p.sq<=-119?"off":p.sq+" dB"; slpSave(); if(d._rad==="sdrplay") slPanPost({squelch:p.sq}); }; sq.oninput(); }
+    sp.oninput=()=>{ p.prate=PAN_SPANS[+sp.value]; if(RTL_RE.test(d._rad)){ p.prate=rtlRate(p.prate); sp.value=String(PAN_SPANS.indexOf(p.prate)); } q(".slSpanT").textContent=panSpanTxt(p.prate); slpSave(); d._wfclear=true; slPanPost({rate:p.prate},d._rad); }; }
+  { const ga=q(".gAuto"); ga.checked=!!p.autoGain; ga.onchange=()=>{ p.autoGain=ga.checked; slpSave(); q(".gIfS").disabled=q(".gRfS").disabled=ga.checked; slPanPost({auto_gain:ga.checked},d._rad); };
+    q(".gReset").onclick=()=>{ $("ifgr").value=40; $("rfgr").value=0; p.autoGain=false; ga.checked=false; slpSave(); q(".gIfS").disabled=q(".gRfS").disabled=false; gainSync(); slGainSoon("sdr"); slPanPost({auto_gain:false,if_gain:40,rf_state:0},d._rad); }; }
+  { const sq=q(".slSq"); sq.value=String(p.sq===undefined?-120:p.sq); sq.oninput=()=>{ p.sq=+sq.value; q(".slSqV").textContent=p.sq<=-119?"off":p.sq+" dB"; slpSave(); if(d._pan) slPanPost({squelch:p.sq},d._rad); }; sq.oninput(); }
   q(".slMemSave").onclick=()=>slMemSave(i);
   d.addEventListener("pointerenter",()=>{ SL.focus=i; }); d.addEventListener("pointerdown",()=>{ SL.focus=i; },true);
-  ms.onchange=()=>{ if(d._rad==="sdrplay") slSetMode(i,ms.value); else { slotTune(i,{mode:SLMODE[ms.value]||ms.value}); if(d._rad==="hl2"||d._rad==="anan") slsMode(i); } };
+  ms.onchange=()=>{ if(d._pan){ const f0=parseFloat(rowEl("cm",i).value)||0; p.fmAuto=false; p.fmUser=(f0>=87.5&&f0<=108.0); slpSave(); slSetMode(i,ms.value); } else { slotTune(i,{mode:SLMODE[ms.value]||ms.value}); if(d._rad==="hl2"||d._rad==="anan") slsMode(i); } };
   const bs=q(".slsBw"), ag=q(".slsAgc"); bs.value=p.bwsel||""; ag.value=p.agc||"medium";
   d._bsHl=bs.innerHTML;
-  bs.onchange=()=>{ if(d._rad==="sdrplay"){ p.pbw=+bs.value; slpSave(); slPanPost({bw:p.pbw}); if(d._f) slDraw(i,d._f); return; } p.bwsel=bs.value; slpSave(); if(/^cat[1-4]$/.test(d._rad||"")) chEdited(); slsMode(i); if(d._f) slDraw(i,d._f); };
+  bs.onchange=()=>{ if(d._pan){ p.pbw=+bs.value; slpSave(); slPanPost({bw:p.pbw},d._rad); if(d._f) slDraw(i,d._f); return; } p.bwsel=bs.value; slpSave(); if(/^cat[1-4]$/.test(d._rad||"")) chEdited(); slsMode(i); if(d._f) slDraw(i,d._f); };
   ag.onchange=()=>{ p.agc=ag.value; slpSave(); slsMode(i); };
   const zs=q(".slzoom"); zs.value=String(slzPos(p.zoom));
   zs.oninput=()=>{ if(slIsFlex(i)){ p.fspan=flexSpanOf(zs.value); slpSave(); const sp=q(".slspan"); if(sp) sp.textContent=flexSpanTxt(p.fspan); chEdited(); return; } p.zoom=slzOf(zs.value); slpSave(); if(d._f){ q(".slspan").textContent=slzSpanTxt(d._f.rate,p.zoom); slDraw(i,d._f,true);} };
   q(".slAuto").onclick=()=>{ p.auto=!p.auto; if(!p.auto){ const r=SLR[i]; if(r){ p.lo=r.lo; p.hi=r.hi; } } slpSave(); if(d._f) slDraw(i,d._f); };
   // gain sliders (the Hermes has one gain for the whole radio; the SDRplay has two attenuators)
   const gh=q(".gHlS"), gi=q(".gIfS"), gr=q(".gRfS");
-  { const gt=q(".gRtlS"); gt.oninput=()=>{ const id=d._rad; if(!RTL_RE.test(id)) return; SL.rtlGain=SL.rtlGain||{}; SL.rtlGain[id]=+gt.value; q(".gRtlV").textContent=gt.value; clearTimeout(SL.rtlT); SL.rtlT=setTimeout(()=>guard(()=>api("/api/gain",{rtl_gain_db:{[id]:+gt.value}})),350); }; }
+  { const gt=q(".gRtlS"); gt.oninput=()=>{ const id=d._rad; if(!RTL_RE.test(id)) return; SL.rtlGain=SL.rtlGain||{}; SL.rtlGain[id]=+gt.value; q(".gRtlV").textContent=gt.value; if(d._pan) slPanPost({gain_db:+gt.value},d._rad); clearTimeout(SL.rtlT); SL.rtlT=setTimeout(()=>guard(()=>api("/api/gain",{rtl_gain_db:{[id]:+gt.value}})),350); }; }
   { const hb=q(".gHlBand"); hb.onchange=()=>{ SL.hlBand=hb.checked; try{localStorage.setItem("ntHlBand",hb.checked?"1":"0");}catch(e){} if(hb.checked){ SL.hlBandKey=null; hlBandStore(); } toast(hb.checked?"Gain per band is on. The Hermes remembers the gain you set for each band.":"Gain per band is off."); }; }
   { const ha=q(".gHlAuto"); ha.onchange=()=>{ SL.hlAuto=ha.checked; try{localStorage.setItem("ntHlAuto",ha.checked?"1":"0");}catch(e){} SL.hlLast=Date.now(); SL.hlAT=0; toast(ha.checked?"Auto gain is on for the Hermes. It lowers the gain if a strong signal overloads the radio and slowly raises it again. It stops while recording.":"Auto gain is off. The gain stays where you set it."); }; }
   gh.oninput=()=>{ $("hl2g").value=gh.value; hlBandStore(); q(".gHlV").textContent=(+gh.value>0?"+":"")+gh.value; slGainSoon("hl2"); };
-  gi.oninput=()=>{ $("ifgr").value=gi.value; q(".gIfV").textContent=gi.value; gainSync(); slGainSoon("sdr"); slPanPost({if_gain:+gi.value}); };
-  gr.oninput=()=>{ $("rfgr").value=gr.value; q(".gRfV").textContent=gr.value; gainSync(); slGainSoon("sdr"); slPanPost({rf_state:+gr.value}); };
+  gi.oninput=()=>{ $("ifgr").value=gi.value; q(".gIfV").textContent=gi.value; gainSync(); slGainSoon("sdr"); slPanPost({if_gain:+gi.value},d._rad); };
+  gr.oninput=()=>{ $("rfgr").value=gr.value; q(".gRfV").textContent=gr.value; gainSync(); slGainSoon("sdr"); slPanPost({rf_state:+gr.value},d._rad); };
   // sound
   const vo=q(".slVol"), mu=q(".slMute"); mu.textContent=p.mute?"Listen":"Mute"; mu.classList.toggle("on",!!p.mute); vo.value=String(p.vol||0);
   vo.oninput=()=>{ p.vol=+vo.value; slpSave(); slsCtx(); slsGainSet(i); slsSyncSoon(); };
@@ -1556,7 +1568,7 @@ function slotInit(i,d){ const q=s=>d.querySelector(s), p=slp(i);
   // the picture: wheel = step, click = tune to that spot, drag = grab the band and slide it; the dB numbers at the left move the scale
   cv.style.touchAction="none";
   const inScale=e=>{ const r=cv.getBoundingClientRect(); return e.clientX-r.left<SCW; };
-  cv.onwheel=e=>{ e.preventDefault(); if((e.ctrlKey||e.metaKey)&&slIsFlex(i)){ flexZoomBy(i,e.deltaY<0?1:-1); return; } if(inScale(e)){ const R=SLR[i]; if(!R) return; const mid=(R.lo+R.hi)/2, half=(R.hi-R.lo)/2*(e.deltaY<0?0.88:1.14);
+  cv.onwheel=e=>{ e.preventDefault(); if((e.ctrlKey||e.metaKey)&&(slIsFlex(i)||d._f)){ flexZoomBy(i,e.deltaY<0?1:-1); return; } if(inScale(e)){ const R=SLR[i]; if(!R) return; const mid=(R.lo+R.hi)/2, half=(R.hi-R.lo)/2*(e.deltaY<0?0.88:1.14);
       p.auto=false; p.lo=mid-Math.max(10,Math.min(80,half)); p.hi=mid+Math.max(10,Math.min(80,half)); slpSave(); if(d._f) slDraw(i,d._f); } else move(wheelDir(e)); };
   cv.ondblclick=e=>{ if(inScale(e)){ p.auto=true; slpSave(); if(d._f) slDraw(i,d._f); } };
   cv.onpointerdown=e=>{ if(e.button>0) return; const r=cv.getBoundingClientRect();
@@ -1564,14 +1576,14 @@ function slotInit(i,d){ const q=s=>d.querySelector(s), p=slp(i);
     const m=cv._map; if(!m) return;
     cv._drag={x0:e.clientX,f0:cur(),hzpp:m.span/r.width,moved:false,clickHz:m.w0+(e.clientX-r.left)/r.width*m.span,c0:(d._f&&d._f.center)||0};
     { const fx=(e.clientX-r.left)/r.width, pad=8/r.width;       // grabbing the green tuning bar itself: it follows the pointer, so you can drag it onto a signal
-      if(d._rad!=="sdrplay"&&m.bx0!==undefined&&fx>=m.bx0-pad&&fx<=m.bx1+pad&&!slMarkAt(cv,e)){ cv._drag.bar=true; cv._drag.off=cv._drag.clickHz-cv._drag.f0*1e6; } }
+      if(!d._pan&&m.bx0!==undefined&&fx>=m.bx0-pad&&fx<=m.bx1+pad&&!slMarkAt(cv,e)){ cv._drag.bar=true; cv._drag.off=cv._drag.clickHz-cv._drag.f0*1e6; } }
     try{cv.setPointerCapture(e.pointerId);}catch(_){} cv.style.cursor="grabbing"; };
   cv.onpointermove=e=>{ const s=cv._sd, g=cv._drag;
     if(s){ const span=s.hi-s.lo, dd=(e.clientY-s.y0)/(s.h*0.8)*span; p.auto=false; p.lo=s.lo+dd; p.hi=s.hi+dd; if(d._f) slDraw(i,d._f); return; }
-    if(!g){ const m0=cv._map, r0=cv.getBoundingClientRect(), fx=(e.clientX-r0.left)/r0.width, onBar=!!(m0&&m0.bx0!==undefined&&d._rad!=="sdrplay"&&fx>=m0.bx0-8/r0.width&&fx<=m0.bx1+8/r0.width);
+    if(!g){ const m0=cv._map, r0=cv.getBoundingClientRect(), fx=(e.clientX-r0.left)/r0.width, onBar=!!(m0&&m0.bx0!==undefined&&!d._pan&&fx>=m0.bx0-8/r0.width&&fx<=m0.bx1+8/r0.width);
       cv.style.cursor=inScale(e)?"ns-resize":(slMarkAt(cv,e)?"pointer":(onBar?"ew-resize":"grab")); return; }
     const dx=e.clientX-g.x0; if(Math.abs(dx)>4) g.moved=true;
-    if(g.moved&&d._rad==="sdrplay"){ p.pc=Math.max(1e4,Math.round((g.c0-dx*g.hzpp)/100)*100); slpSave(); slPanPost({center:p.pc}); return; }
+    if(g.moved&&d._pan){ p.pc=Math.max(1e4,Math.round((g.c0-dx*g.hzpp)/100)*100); slpSave(); slPanPost({center:p.pc},d._rad); return; }
     if(g.moved&&g.bar){ const r2=cv.getBoundingClientRect(), hz=cv._map.w0+(e.clientX-r2.left)/r2.width*cv._map.span-g.off, nv=snapMHz(hz,stepNow()); fi.value=String(nv); slotTune(i,{mhz:String(nv)},90); return; }
     if(g.moved){ const nv=snapMHz(g.f0*1e6-dx*g.hzpp,stepNow()); fi.value=String(nv); slotTune(i,{mhz:String(nv)},90); } };
   cv.onpointerup=cv.onpointercancel=e=>{ if(cv._sd){ cv._sd=null; slpSave(); return; }
@@ -1579,53 +1591,65 @@ function slotInit(i,d){ const q=s=>d.querySelector(s), p=slp(i);
     if(g&&!g.moved){ const mk=slMarkAt(cv,e); if(mk){ slGoFreq(i,mk[0],mk[3]); return; }
       const nv=snapMHz(g.clickHz,stepNow()); fi.value=String(nv); slotTune(i,{mhz:String(nv)},90); } };
 }
-function isSdSlot(i){ return rowFilled(i)&&(rowEl("cr",i)||{}).value==="sdrplay"; }
+const isPanCap=r=>r==="sdrplay"||RTL_RE.test(r||"");      /* radios the live-view (listening) engine can run: the SDRplay and the RTL-SDR dongles */
+const rtlRate=r=>r<=250000?250000:(r<=1000000?1000000:2000000);      /* the rates an RTL dongle really accepts */
+const radOf=i=>(rowEl("cr",i)||{}).value||"";
+function isSdSlot(i){ return rowFilled(i)&&isPanCap(radOf(i)); }      /* every slot on the SDRplay or an RTL dongle: each of these radios has its own live-view engine */
 function slSetMode(i,m){ const p=slp(i); if(isSdSlot(i)){ p.pmode=m; p.pbw=PAN_BW_DEF[m]; slpSave(); } slotTune(i,{mode:SLMODE[m]||m}); }
 function slGoFreq(i,hz,mode,bw){ const p=slp(i);
   if(p.lock){ slotTune(i,{mhz:"x"}); return; }
   if(isSdSlot(i)){ p.pmode=mode; p.pbw=(PAN_BW[mode]||[]).includes(bw)?bw:PAN_BW_DEF[mode]; p.pc=Math.round(hz); slpSave(); }
   slotTune(i,{mhz:String(+(hz/1e6).toFixed(6)),mode:SLMODE[mode]||mode}); }
 /* ----- the SDRplay live slot: the panadapter engine, with every feature, feeds this slot ----- */
-const SLP2={on:false,slot:-1,seq:-1,busy:false,lastTry:0,err:"",pend:null,pt:null,tok:0,force:false};
-function slPanParams(i){ const p=slp(i), tune=Math.round((parseFloat(rowEl("cm",i).value)||0)*1e6), mode=p.pmode||((rowEl("cmd",i)||{}).value)||"AM";
-  return {center:p.pc||tune,rate:p.prate||2000000,tune:tune,mode:mode,bw:p.pbw||PAN_BW_DEF[mode],squelch:p.sq===undefined?-120:p.sq,
-    auto_gain:!!p.autoGain,if_gain:Math.min(59,Math.max(20,+$("ifgr").value||40)),rf_state:Math.min(27,Math.max(0,+$("rfgr").value||0))}; }
-function slPanPost(o){ if(!SLP2.on) return; SLP2.pend=Object.assign(SLP2.pend||{},o); clearTimeout(SLP2.pt);
-  SLP2.pt=setTimeout(()=>{ const b=SLP2.pend; SLP2.pend=null; if(SLP2.on) api("/api/pan/set",b).catch(e=>toast("&#9888; "+esc(e.message),6000)); },60); }
-function slPanSync(i,typed){ if(!SLP2.on||SLP2.slot!==i||!isSdSlot(i)) return; const P=slPanParams(i), p=slp(i);
+const SLPS={};                                        /* one live-view engine state per radio: "sdrplay", "rtl1".."rtl4" */
+function slp2(rad){ return SLPS[rad]||(SLPS[rad]={on:false,slot:-1,seq:-1,busy:false,lastTry:0,err:"",pend:null,pt:null,tok:0,force:false}); }
+const slAnyPan=()=>Object.keys(SLPS).some(r=>SLPS[r].on);
+function slPanResetAll(){ for(const r in SLPS){ const s=SLPS[r]; s.on=false; s.tok++; s.force=true; s.lastTry=0; } }
+function slPanParams(i){ const p=slp(i), rad=radOf(i), tune=Math.round((parseFloat(rowEl("cm",i).value)||0)*1e6), mode=p.pmode||((rowEl("cmd",i)||{}).value)||"AM";
+  return {center:p.pc||tune,rate:RTL_RE.test(rad)?rtlRate(p.prate||2000000):(p.prate||2000000),tune:tune,mode:mode,bw:p.pbw||PAN_BW_DEF[mode],squelch:p.sq===undefined?-120:p.sq,
+    radio:rad||"sdrplay",gain_db:+(((SL.rtlGain||{})[rad])===undefined?30:SL.rtlGain[rad]),auto_gain:!!p.autoGain,if_gain:Math.min(59,Math.max(20,+$("ifgr").value||40)),rf_state:Math.min(27,Math.max(0,+$("rfgr").value||0))}; }
+function slPanPost(o,rad){ const s=slp2(rad||"sdrplay"); if(!s.on) return; s.pend=Object.assign(s.pend||{},o,{radio:rad||"sdrplay"}); clearTimeout(s.pt);
+  s.pt=setTimeout(()=>{ const b=s.pend; s.pend=null; if(s.on) api("/api/pan/set",b).catch(e=>toast("&#9888; "+esc(e.message),6000)); },60); }
+function slPanSync(i,typed){ const rad=radOf(i), s=slp2(rad); if(!s.on||s.slot!==i||!isSdSlot(i)) return; const P=slPanParams(i), p=slp(i);
   if(Math.abs(P.tune-P.center)>(typed?0.3:0.42)*P.rate){ p.pc=P.tune; P.center=P.tune; slpSave(); }
-  slPanPost(P); }
+  slPanPost(P,rad); }
 async function slEngine(){
-  if(SLP2.busy||!formFilled) return;
-  const want=(SL.logging||SL.manualStop)?-1:slLiveIdx();
-  if(want<0){ if(SLP2.on){ SLP2.on=false; SLP2.tok++; if(!SL.logging) try{ await api0("/api/pan/stop",{}); }catch(e){} } return; }
-  if(SLP2.on&&SLP2.slot===want) return;
-  if(Date.now()-SLP2.lastTry<(SLP2.err?15000:1500)) return;
-  SLP2.lastTry=Date.now(); SLP2.busy=true;
+  if(!formFilled) return;
+  const rads=[...new Set([0,1,2,3].filter(k=>rowFilled(k)&&isPanCap(radOf(k))).map(radOf))];
+  for(const r in SLPS){ if(!rads.includes(r)&&SLPS[r].on){ SLPS[r].on=false; SLPS[r].tok++; if(!SL.logging) try{ await api0("/api/pan/stop",{radio:r}); }catch(e){} } }
+  for(const rad of rads) await slEngineOne(rad); }
+async function slEngineOne(rad){
+  const s=slp2(rad); if(s.busy) return;
+  const want=(SL.logging||SL.manualStop)?-1:slLiveOf(rad);
+  if(want<0){ if(s.on){ s.on=false; s.tok++; if(!SL.logging) try{ await api0("/api/pan/stop",{radio:rad}); }catch(e){} } return; }
+  if(s.on&&s.slot===want) return;
+  if(Date.now()-s.lastTry<(s.err?15000:1500)) return;
+  s.lastTry=Date.now(); s.busy=true;
   try{
     let already=false;
-    if(!SLP2.on&&!SLP2.force){ try{ const j=await api0("/api/pan/frame?after=-1"); already=!!j.running&&!j.viewonly; }catch(e){} }
+    if(!s.on&&!s.force){ try{ const j=await api0("/api/pan/frame?after=-1&radio="+rad); already=!!j.running&&!j.viewonly; }catch(e){} }
     if(!already){ await api0("/api/pan/start",slPanParams(want)); }
-    SLP2.force=false; SLP2.on=true; SLP2.slot=want; SLP2.err=""; slPanLoop();
-  }catch(e){ SLP2.err=e.message; SLP2.on=false; }
-  SLP2.busy=false; }
-async function slPanLoop(){ const tok=++SLP2.tok; SLP2.seq=-1;
-  while(tok===SLP2.tok&&SLP2.on){
+    s.force=false; s.on=true; s.slot=want; s.err=""; slPanLoop(rad);
+  }catch(e){ s.err=e.message; s.on=false; }
+  s.busy=false; }
+async function slPanLoop(rad){ const s=slp2(rad), tok=++s.tok; s.seq=-1;
+  while(tok===s.tok&&s.on){
     if(document.hidden){ await new Promise(r=>setTimeout(r,500)); continue; }
-    try{ const j=await (await fetch("/api/pan/frame?after="+SLP2.seq,{cache:"no-store",headers:{"X-NT-Client":CLIENT_ID}})).json();
-      if(tok!==SLP2.tok) break;
-      if(j.viewonly){ SLP2.on=false; break; }
-      if(!j.running){ SLP2.on=false; SLP2.err=j.error||""; break; }
-      if(!j.same){ SLP2.seq=j.seq; slPanFrame(j); }
+    try{ const j=await (await fetch("/api/pan/frame?after="+s.seq+"&radio="+rad,{cache:"no-store",headers:{"X-NT-Client":CLIENT_ID}})).json();
+      if(tok!==s.tok) break;
+      if(j.viewonly){ s.on=false; break; }
+      if(!j.running){ s.on=false; s.err=j.error||""; break; }
+      if(!j.same){ s.seq=j.seq; slPanFrame(j,rad); }
     }catch(e){}
     await new Promise(r=>setTimeout(r,45)); } }
-function slPanFrame(j){ const i=SLP2.slot; if(i<0||!isSdSlot(i)) return; const d=slotEl(i);
-  j.tune=(parseFloat(rowEl("cm",i).value)||0)*1e6; j.bw=(+rowEl("cb",i).value||5)*1e3; j.sdr=true; j.radio="sdrplay"; j._at=Date.now();
+function slPanFrame(j,rad){ const i=slp2(rad).slot; if(i<0||!isSdSlot(i)||radOf(i)!==rad) return; const d=slotEl(i);
+  j.tune=(parseFloat(rowEl("cm",i).value)||0)*1e6; j.bw=(+rowEl("cb",i).value||5)*1e3; j.sdr=true; j.radio=rad; j._at=Date.now();
   d._frozen=j; d._f=j; slDraw(i,j); }
-function slPanAudioSync(){ const i=SLP2.slot, p=i>=0?slp(i):null;
-  const want=SLP2.on&&p&&isSdSlot(i)&&slLiveIdx()===i&&!SL.logging&&p.vol>0&&!p.mute&&!MUTE_ALL&&(!POPSLOT||POPSLOT===i+1)&&!popClaimed(i);
-  if(want){ const o=slsChan("pan"); o.on=true; if(!o.timer) slsPoll("pan"); slsGainSet(i); }
-  else if(SLS.ch["pan"]){ const o=SLS.ch["pan"]; o.on=false; clearTimeout(o.timer); o.timer=null; } }
+function slPanAudioSync(){ const wanted={};
+  for(const rad in SLPS){ const s=SLPS[rad], i=s.slot, p=i>=0?slp(i):null;
+    const want=s.on&&p&&isSdSlot(i)&&radOf(i)===rad&&slLiveOf(rad)===i&&!SL.logging&&p.vol>0&&!p.mute&&!MUTE_ALL&&(!POPSLOT||POPSLOT===i+1)&&!popClaimed(i);
+    if(want){ wanted["pan:"+rad]=1; const o=slsChan("pan:"+rad); o.on=true; if(!o.timer) slsPoll("pan:"+rad); slsGainSet(i); } }
+  for(const c in SLS.ch){ if(String(c).indexOf("pan:")===0&&!wanted[c]){ const o=SLS.ch[c]; o.on=false; clearTimeout(o.timer); o.timer=null; } } }
 function slScopeSd(i,cv){ const F=slFit(cv); if(!F) return; const g=cv.getContext("2d"), W=F.W, H=F.H, sc=F.sc, f=slotEl(i)._f; g.fillStyle="#0b1620"; g.fillRect(0,0,W,H);
   if(f&&f.aspec&&f.audio_rate&&f.sdr){ const ab=b64Bytes(f.aspec), nyq=f.audio_rate/2, mx=Math.min(7800,nyq), nb=Math.max(1,Math.floor(ab.length*mx/nyq)), p=slp(i), m=p.pmode||"AM", bw=p.pbw||PAN_BW_DEF[m];
     let e0,e1; if(m==="USB"||m==="LSB"){e0=250;e1=250+bw;} else if(m==="CW"){e0=700-bw/2;e1=700+bw/2;} else {e0=0;e1=bw/2;}
@@ -1633,10 +1657,9 @@ function slScopeSd(i,cv){ const F=slFit(cv); if(!F) return; const g=cv.getContex
     g.fillStyle="#6fe29b"; for(let k=0;k<nb;k++){ const h=Math.max(0,Math.min(1,ab[k]/255))*(H-4*sc), x=k/nb*W; g.fillRect(x,H-h,Math.max(1,W/nb-0.5),h); }
     g.fillStyle="#d6e4f5"; g.font="bold "+Math.round(11*sc)+"px sans-serif"; g.textAlign="left"; for(let kh=0;kh<=7;kh++) g.fillText(kh+"k",kh*1000/mx*W+2,H-2); }
   else { g.fillStyle="#9fc0d8"; g.font=Math.round(12*sc)+"px sans-serif"; g.textAlign="left"; g.fillText("What you hear (sound spectrum) appears here when this slot is live.",8,H/2); } }
-function slLiveIdx(){ const ok=[0,1,2,3].filter(k=>rowFilled(k)&&(rowEl("cr",k)||{}).value==="sdrplay");
-  return ok.includes(SL.liveSel)?SL.liveSel:(ok.length?ok[0]:-1); }
-async function slLive(i){ SL.liveSel=i; SL.liveBusy=true;
-  try{ await api("/api/config",{sdr_live:i}); SLP2.on=false; SLP2.tok++; SLP2.force=true; SLP2.lastTry=0; slEngine(); toast("Slot "+(i+1)+" is now the live SDRplay slot. The other SDRplay slots keep their last picture.",5000); }
+function slLiveOf(rad){ const ok=[0,1,2,3].filter(k=>rowFilled(k)&&radOf(k)===rad); if(!ok.length) return -1; const s=(SL.liveSel||{})[rad]; return ok.includes(s)?s:ok[0]; }
+async function slLive(i,silent){ const rad=radOf(i); SL.liveSel=SL.liveSel||{}; SL.liveSel[rad]=i; try{ localStorage.setItem("ntLiveSel",JSON.stringify(SL.liveSel)); }catch(e){} SL.liveBusy=true;
+  try{ if(rad==="sdrplay") await api("/api/config",{sdr_live:i}); const s=slp2(rad); s.on=false; s.tok++; s.force=true; s.lastTry=0; slEngine(); if(!silent) toast("Slot "+(i+1)+" is now the live slot of this radio (fast picture, and sound). Its other slots keep their last picture.",6000); }
   catch(e){ toast("&#9888; "+esc(e.message),6000); } SL.liveBusy=false; }
 /* memory frequencies are shared by every slot (and the wide panadapter below) */
 function slMemRender(){ if(!$("slGrid")||$("slGrid").children.length!==4) return;
@@ -1695,7 +1718,7 @@ function slDraw(i,f,force){
   let bin=cv._sm; if(!bin||bin.length!==n){ bin=new Float32Array(n); for(let k=0;k<n;k++) bin[k]=raw.charCodeAt(k); cv._sm=bin; }
   else if(cv._seq!==f.seq){ const wo=SM_OLD[SMOOTH]; for(let k=0;k<n;k++) bin[k]=bin[k]*wo+raw.charCodeAt(k)*(1-wo); }
   cv._seq=f.seq;
-  const zoom=(f.sdr||slIsFlex(i))?1:Math.max(1,+p.zoom||1), span=(rate>0?rate:Math.max(1,n))/zoom;     /* a flat meter-only line has rate 0 */
+  const zoom=slIsFlex(i)?1:Math.max(1,+p.zoom||1), span=(rate>0?rate:Math.max(1,n))/zoom;     /* a flat meter-only line has rate 0 */
   let w0=f.tune-span/2; w0=Math.min(Math.max(w0,f.center-rate/2), f.center+rate/2-span);
   const w1=w0+span, toX=hz=>((hz-w0)/span)*W;
   const b0=((w0-(f.center-rate/2))/rate)*n, bw=(span/rate)*n;
@@ -1741,7 +1764,7 @@ function slDraw(i,f,force){
     if(top<m0+2){ g.fillStyle="rgba(255,224,138,.95)"; g.font="bold "+Math.round(13*sc)+"px sans-serif"; g.textAlign="center";
       g.fillText("Only the radio's own noise is arriving here. Is an antenna connected? (Is the gain too low?)",W/2,PH*0.45); g.textAlign="left"; } }
   // known-frequency markers (CB channels, time stations, ham calling frequencies ...): click one to tune the slot to it
-  if(f.sdr){ g.fillStyle="rgba(120,120,120,.18)"; g.fillRect(0,0,W*0.06,PH); g.fillRect(W*0.94,0,W*0.06,PH); }      // the outer edges of an SDRplay picture are less accurate
+  if(f.sdr){ const eL=Math.max(0,Math.min(W,toX(f.center-rate*0.44))), eR=Math.max(0,Math.min(W,toX(f.center+rate*0.44))); g.fillStyle="rgba(120,120,120,.18)"; if(eL>0) g.fillRect(0,0,eL,PH); if(eR<W) g.fillRect(eR,0,W-eR,PH); }      // the outer edges of an SDRplay picture are less accurate
   cv._mkh=[];
   if(PAN.mk&&PAN.mk.on){ const rowEnd=[-9,-9,-9], ys=[Math.round(34*sc),Math.round(52*sc),Math.round(70*sc)]; g.font="bold "+Math.round(12*sc)+"px sans-serif"; g.textAlign="left";
     for(const m of PAN_MARKS){ if(m[0]<w0||m[0]>w1||!PAN.mk.cats[m[2]]) continue;
@@ -1798,9 +1821,9 @@ function slRender(j){
   if(!formFilled) return;
   hlAutoStep(j.health||{}); hlBandStep();
   const fr=j.frames||[]; SL.warn=j.warn||{}; SL.health=j.health||{}; SL.byCh={}; fr.forEach(f=>{SL.byCh[f.channel]=f;});
-  ensureSlots(); slMemRender(); const calEls=[...document.querySelectorAll(".cc")], liveI=slLiveIdx();
-  for(let i=0;i<4;i++){ const d=slotEl(i), p=slp(i), c=slotCh(i), q=s=>d.querySelector(s);
-    const sdNow=c>=0&&(rowEl("cr",i)||{}).value==="sdrplay"&&!SL.logging;
+  ensureSlots(); slMemRender(); const calEls=[...document.querySelectorAll(".cc")];
+  for(let i=0;i<4;i++){ const d=slotEl(i), p=slp(i), c=slotCh(i), q=s=>d.querySelector(s), liveI=slLiveOf(radOf(i));
+    const sdNow=c>=0&&isSdSlot(i)&&!SL.logging;
     const f0=sdNow?(d._frozen||null):(c>=0?SL.byCh[c]:null);
     let f=f0;
     if(sdNow){ if(liveI===i&&!(f0&&Date.now()-f0._at<2500)) f=null; }       // the live slot's picture must be fresh; the others keep their last picture
@@ -1818,8 +1841,12 @@ function slRender(j){
     
     { const st=q(".slStep"), bs=q(".slsBw"), ag=q(".slsAgc"); if(document.activeElement!==st&&st.value!==p.step) st.value=p.step||"1";
       if(document.activeElement!==bs&&bs.value!==(p.bwsel||"")) bs.value=p.bwsel||""; if(document.activeElement!==ag&&ag.value!==(p.agc||"medium")) ag.value=p.agc||"medium"; }
-    const rad=filled?slRadioFor(i,f):""; d._rad=rad;
-    { const sd0=rad==="sdrplay", bs=q(".slsBw"), cmdv=(rowEl("cmd",i)||{}).value||"AM"; d.dataset.rad=rad||""; d.dataset.flex=slIsFlex(i)?"1":"";
+    const rad=filled?slRadioFor(i,f):""; d._rad=rad; d._pan=filled&&isSdSlot(i); d.dataset.pan=d._pan?"1":"";
+    if(d._pan&&!SL.logging){ const mhz=parseFloat(cm.value)||0, inFm=mhz>=87.5&&mhz<=108.0, pm=p.pmode||"";     /* the FM broadcast band is listened to in broadcast FM; it goes back when you leave the band, and a mode you pick yourself is left alone */
+      if(!inFm&&p.fmUser) p.fmUser=false;
+      if(inFm&&!p.fmAuto&&!p.fmUser&&(pm==="AM"||pm==="NFM"||pm==="SAM")){ p.fmPrev=pm; p.fmAuto=true; slSetMode(i,"WFM"); }
+      else if(!inFm&&p.fmAuto){ p.fmAuto=false; const b0=p.fmPrev||"AM"; p.fmPrev=""; slSetMode(i,b0); } }
+    { const sd0=!!d._pan, bs=q(".slsBw"), cmdv=(rowEl("cmd",i)||{}).value||"AM"; d.dataset.rad=rad||""; d.dataset.flex=slIsFlex(i)?"1":"";
       if(sd0){ if(!p.pmode||(SLMODE[p.pmode]||p.pmode)!==cmdv) p.pmode=cmdv; }
       const wk=rad+"|"+(sd0?p.pmode:"");
       if(d._optKey!==wk){ d._optKey=wk; const mo=sd0?["AM","SAM","USB","LSB","CW","NFM","WFM"]:["AM","SAM","USB","LSB","NFM"];
@@ -1830,12 +1857,12 @@ function slRender(j){
       if(sd0&&document.activeElement!==bs) bs.value=String(p.pbw||PAN_BW_DEF[p.pmode]);
       if(sd0){ const P=slPanParams(i), ce=q(".slCen"), sp=q(".slSpanS"), ix=PAN_SPANS.indexOf(P.rate), ga=q(".gAuto");
         if(document.activeElement!==ce) ce.value=fmtMHz(f&&f.sdr?f.center:P.center);
-        if(document.activeElement!==sp&&+sp.value!==ix) sp.value=String(ix<0?3:ix); q(".slSpanT").textContent=panSpanTxt(P.rate);
+        sp.max=String(RTL_RE.test(rad)?3:PAN_SPANS.length-1); if(document.activeElement!==sp&&+sp.value!==ix) sp.value=String(ix<0?3:Math.min(ix,+sp.max)); q(".slSpanT").textContent=panSpanTxt(P.rate);
         if(document.activeElement!==ga) ga.checked=!!p.autoGain; q(".gIfS").disabled=q(".gRfS").disabled=!!p.autoGain; } }
     const cal=+((calEls[i]||{}).value||0);
-    const isSd=filled&&rad==="sdrplay", isLive=isSd&&liveI===i;
-    q(".slf").textContent=filled?((+cm.value).toFixed(6).replace(/0{1,2}$/,"")+" MHz"+(isSd&&!isLive&&!SL.logging?" - not live, picture frozen. Press Live":"")):"- off. Pick a radio on the right (or type a frequency) to use this slot.";
-    const lb=q(".slLive"); lb.style.display=isSd?"inline-block":"none"; lb.classList.toggle("on",isLive); lb.textContent=isLive?"\u25cf Live":"Live";
+    const isSd=filled&&!!d._pan, isLive=isSd&&liveI===i, canLive=filled&&isPanCap(rad);
+    q(".slf").textContent=filled?((+cm.value).toFixed(6).replace(/0{1,2}$/,"")+" MHz"+(isSd&&!isLive&&!SL.logging?" - paused: it shares its radio with another slot. Click it to switch to it":"")):"- off. Pick a radio on the right (or type a frequency) to use this slot.";
+    const lb=q(".slLive"); lb.style.display="none"; lb.classList.toggle("on",isLive); lb.textContent=isLive?"\u25cf Live":"Live";
     d.classList.toggle("notlive",isSd&&!isLive&&!SL.logging);
     { const lk=q(".slLock"); lk.classList.toggle("on",!!p.lock); lk.innerHTML=p.lock?"&#128274;":"&#128275;"; lk.title=p.lock?"LOCKED: the frequency cannot be changed. Press to unlock.":"Locks the frequency so it cannot be changed by accident (clicks, wheel, arrow keys, memories)"; }
     { const bar=q(".slbar i"); if(bar) bar.style.left=(f?posPct(f.smeter+cal):0)+"%"; }
@@ -1856,19 +1883,20 @@ function slRender(j){
     q(".gOv").style.display=(hl&&SL.health.overload)?"inline":"none"; q(".gOv2").style.display=(hl&&SL.health.overload)?"inline":"none";
     if(hl){ const hb=q(".gHlBand"); if(hb.checked!==!!SL.hlBand) hb.checked=!!SL.hlBand; hb.disabled=!!SL.logging; q(".gBandN").textContent=SL.hlBand&&SL.hlBandName?("band: "+SL.hlBandName):""; const ha=q(".gHlAuto"); if(ha.checked!==!!SL.hlAuto) ha.checked=!!SL.hlAuto; ha.disabled=!!SL.logging; }
     // sound row (Hermes slots only)
-    const ct=/^cat[1-4]$/.test(rad), ns=hl||rad==="anan"||ct;       /* a Flex in Control mode streams its sound too (0.6.0); a radio that cannot says so when you raise the volume */ const snd=q(".slsnd"); snd.style.display="flex"; { const jk2=q(".slJacks"); if(jk2) jk2.style.display=ct?"":"none"; } snd.classList.toggle("nosnd",!(ns||sd)); q(".slsx").style.display=(ns||sd||ct)?"flex":"none";
-    if(ns||sd){ const st=ns?((SLS.sound||{})[String(c)]||{}):{}; const vo=q(".slVol"); if(document.activeElement!==vo&&+vo.value!==p.vol) vo.value=String(p.vol);
+    const psd=!!d._pan; const ct=/^cat[1-4]$/.test(rad), ns=hl||rad==="anan"||ct;       /* a Flex in Control mode streams its sound too (0.6.0); a radio that cannot says so when you raise the volume */ const snd=q(".slsnd"); snd.style.display="flex"; { const jk2=q(".slJacks"); if(jk2) jk2.style.display=ct?"":"none"; } snd.classList.toggle("nosnd",!(ns||psd)); q(".slsx").style.display=(ns||psd||ct)?"flex":"none";
+    if(ns||psd){ const st=ns?((SLS.sound||{})[String(c)]||{}):{}; const vo=q(".slVol"); if(document.activeElement!==vo&&+vo.value!==p.vol) vo.value=String(p.vol);
       { const mu=q(".slMute"); if(mu){ mu.textContent=p.mute?"Listen":"Mute"; mu.classList.toggle("on",!!p.mute); } }
       const on=ns?!!st.rec_file:!!REC.on, rb=q(".slsRec"); rb.textContent=on?"■ Stop recording":"● Record";
-      q(".slsRecInfo").textContent=on?(ns?(st.rec_file+"  "+Math.floor((st.rec_s||0)/60)+":"+String(Math.floor((st.rec_s||0)%60)).padStart(2,"0")):("Recording... "+recFmt((Date.now()-REC.t0)/1000))):(sd?"Saved in the Audio recordings box below.":"");
+      q(".slsRecInfo").textContent=on?(ns?(st.rec_file+"  "+Math.floor((st.rec_s||0)/60)+":"+String(Math.floor((st.rec_s||0)%60)).padStart(2,"0")):("Recording... "+recFmt((Date.now()-REC.t0)/1000))):(psd?"Saved in the Audio recordings box below.":"");
       if(ns) q(".slsp")._pb=slPassband(ms.value,p.bwsel,(+wi.value||5)*1000);
       else { const m=p.pmode||"AM", b=p.pbw||PAN_BW_DEF[m]; q(".slsp")._pb=m==="USB"?{lo:250,hi:250+b}:m==="LSB"?{lo:-250-b,hi:-250}:{lo:-b/2,hi:b/2}; } }
     else q(".slsp")._pb=null;
     if(ct) q(".slsp")._pb=slPassband(ms.value,p.bwsel,(+wi.value||5)*1000);          /* the green filter band on a Flex/CAT picture */
-    { const scp=q(".slscope"); scp.style.display=(hl||sd)?"block":"none"; if(hl){ if(SLS.ch[c]) slsGainSet(i); slScope(i,scp,c); } else if(sd) slScopeSd(i,scp); }
+    { const scp=q(".slscope"); scp.style.display=(hl||psd)?"block":"none"; if(hl){ if(SLS.ch[c]) slsGainSet(i); slScope(i,scp,c); } else if(psd) slScopeSd(i,scp); }
     const au=q(".slAuto"); au.classList.toggle("on",!!p.auto); au.textContent="Auto scale";
     if(fb) slFallback(i);
     if(slIsFlex(i)){ const fc=q(".slFollow"); if(fc&&fc.checked!==!!slp(i).ffollow) fc.checked=!!slp(i).ffollow; }
+    d.dataset.frame=f?"1":"";
     if(f&&slIsFlex(i)){ d._f=f; const zs=q(".slzoom"); zs.max="32"; const want=flexPosOf(p.fspan||200); if(document.activeElement!==zs&&+zs.value!==want) zs.value=String(want); q(".slspan").textContent=flexSpanTxt(p.fspan||200); slDraw(i,f); }
     else if(f){ q(".slzoom").max="16"; d._f=f; q(".slspan").textContent=slzSpanTxt(f.rate,p.zoom); const zs=q(".slzoom"); if(document.activeElement!==zs&&+zs.value!==slzPos(p.zoom)) zs.value=String(slzPos(p.zoom)); slDraw(i,f); } else d._f=null; }
   const h=SL.health, w=$("slWarn"), msg=[];
@@ -1880,8 +1908,8 @@ function slRender(j){
   if(Date.now()-SL.lastSync>700){ SL.lastSync=Date.now(); slsSync(); }
   slEngine(); slPanAudioSync();
 }
-function sdMsg(i,liveI){ if(liveI!==i) return "This slot is not live. Press its <b>Live</b> button to see it again.";
-  if(SLP2.err) return "The radio is not available: "+esc(SLP2.err)+"<br><span style='font-size:12px'>Trying again every 15 seconds.</span>";
+function sdMsg(i,liveI){ if(liveI!==i) return "This slot shares its radio (one tuner) with another slot, which is showing now. <b>Click this slot</b> to switch to it.";
+  const e2=slp2(radOf(i)).err; if(e2) return "The radio is not available: "+esc(e2)+"<br><span style='font-size:12px'>Trying again every 15 seconds.</span>";
   return "Starting the radio... (a few seconds)"; }
 function slScope(i,cv,c){ const F=slFit(cv); if(!F) return; const g=cv.getContext("2d"), W=F.W, H=F.H, sc=F.sc; g.fillStyle="#0b1620"; g.fillRect(0,0,W,H);
   const o=SLS.ch[c], vol=slp(i).vol>0&&!slp(i).mute;
@@ -1923,6 +1951,7 @@ document.addEventListener("keydown",function(e){
   if(e.key==="?"&&!e.ctrlKey&&!e.altKey&&!e.metaKey){ e.preventDefault(); if(document.getElementById("helpTip")) helpKeyHide(); else helpKeyShow(); } });
 function hideEmptySet(on){ document.body.classList.toggle("hide-empty",!!on); for(const k of ["hideEmpty","hideEmpty2"]){ const c=$(k); if(c) c.checked=!!on; } try{ localStorage.setItem("ntHideEmpty",on?"1":"0"); }catch(e){} }
 try{ hideEmptySet(localStorage.getItem("ntHideEmpty")==="1"); }catch(e){}
+try{ const _wr=$("wheelRev"); if(_wr) _wr.checked=WHEEL_REV; }catch(e){}
 function slCompact(){ const on=!COMPACT; COMPACT=on; try{ localStorage.setItem("ntCompact",on?"1":"0"); }catch(e){} viewApply();
   if(on) $("cSlices").scrollIntoView({behavior:"smooth",block:"start"}); }
 
@@ -1968,10 +1997,10 @@ function slsUnlock(){ const c=SLS.actx; if(!c||c.state==="running") return;     
   try{ const r=c.resume(); if(r&&r.catch) r.catch(()=>{}); const b=c.createBuffer(1,1,22050), s=c.createBufferSource(); s.buffer=b; s.connect(c.destination); s.start(0); }catch(e){} }
 for(const ev of ["pointerdown","mousedown","mouseup","click","touchstart","touchend","keydown"]) document.addEventListener(ev,slsUnlock,true);
 function slsChan(c){ let o=SLS.ch[c]; if(!o){ const ctx=slsCtx(), g=ctx.createGain(), pre=ctx.createGain(), an=ctx.createAnalyser(); an.fftSize=1024; an.smoothingTimeConstant=0.6; pre.connect(g); pre.connect(an); g.connect(ctx.destination); o=SLS.ch[c]={gain:g,pre:pre,an:an,after:0,aNext:0,timer:null,req:0,on:false}; } return o; }
-function slsGainSet(i){ const c=slotCh(i); if(c<0) return; const sd=isSdSlot(i), o=slsChan(sd?"pan":c), p=slp(i), f=slotEl(i)._f, shut=(!sd&&p.sq>-119&&f&&f.smeter<p.sq); o.gain.gain.value=(MUTE_ALL||p.mute||shut)?0:(p.vol/100)*(sd?2.5:1.5); }
+function slsGainSet(i){ const c=slotCh(i); if(c<0) return; const sd=isSdSlot(i), o=slsChan(sd?"pan:"+radOf(i):c), p=slp(i), f=slotEl(i)._f, shut=(!sd&&p.sq>-119&&f&&f.smeter<p.sq); o.gain.gain.value=(MUTE_ALL||p.mute||shut)?0:(p.vol/100)*(sd?2.5:1.5); }
 async function slsPoll(c){
   const o=SLS.ch[c]; if(!o||!o.on){ if(o) o.timer=null; return; }
-  try{ const r=await fetch(c==="pan"?("/api/pan/audio?after="+o.after):("/api/slices/audio?ch="+c+"&after="+o.after),{cache:"no-store"});
+  try{ const r=await fetch(String(c).indexOf("pan:")===0?("/api/pan/audio?radio="+String(c).slice(4)+"&after="+o.after):("/api/slices/audio?ch="+c+"&after="+o.after),{cache:"no-store"});
     const seq=+r.headers.get("X-Seq"), rate=+r.headers.get("X-Rate")||12000, buf=await r.arrayBuffer();
     if(seq<o.after) o.aNext=0;
     if(buf.byteLength>=2 && SLS.actx){ const i16=new Int16Array(buf), f=new Float32Array(i16.length); for(let k=0;k<i16.length;k++) f[k]=i16[k]/32768;
@@ -1994,14 +2023,14 @@ async function slsSync(){
       o.on=true; if(!o.timer) slsPoll(+c); slsGainSet(i);
       if(SLS.actx&&SLS.actx.state!=="running"&&Date.now()-(SL.hintT||0)>20000){ SL.hintT=Date.now(); toast("Your browser is holding the sound back. Click anywhere on this page once to turn it on.",9000); } }
     for(const c in SLS.sound){ if(SLS.sound[c].listen&&!(c in want)){ await api("/api/slices/listen",{channel:+c,on:false}); } }
-    for(const c in SLS.ch){ if(c==="pan") continue; if(!(c in want)){ const o=SLS.ch[c]; o.on=false; clearTimeout(o.timer); o.timer=null; } }
+    for(const c in SLS.ch){ if(String(c).indexOf("pan:")===0) continue; if(!(c in want)){ const o=SLS.ch[c]; o.on=false; clearTimeout(o.timer); o.timer=null; } }
   }catch(e){ }
   SL.syncBusy=false; }
 async function slsMode(i){ try{ const c=slotCh(i); if(c>=0&&(SLS.sound[String(c)]||{}).listen||(c>=0&&(SLS.sound[String(c)]||{}).rec_file)) await api("/api/slices/sound_mode",Object.assign({channel:c},slsPrefs(i))); }catch(e){ toast("&#9888; "+esc(e.message),6000);} }
 async function slsRec(i){ const c=slotCh(i); if(c<0) return;
   if(isSdSlot(i)){ if(SL.logging){ toast("Sound cannot be recorded while logging (the SDRplay is busy measuring).",6000); return; }
     try{ if(REC.on){ const j=await api("/api/rec/stop",{}); REC.on=false; recList(); toast("Recording saved"+(j.result?" ("+recFmt(j.result.seconds)+"). Find it in the Audio recordings box.":"."),6000); }
-         else { await api("/api/rec/start",{}); REC.on=true; REC.t0=Date.now(); toast("Recording what you hear from this slot. Press Stop recording when done.",5000); } }
+         else { await api("/api/rec/start",{radio:radOf(i)}); REC.on=true; REC.t0=Date.now(); toast("Recording what you hear from this slot. Press Stop recording when done.",5000); } }
     catch(e){ toast("&#9888; "+esc(e.message),7000); } return; } const on=!((SLS.sound[String(c)]||{}).rec_file);
   try{ const r=await api("/api/slices/rec",Object.assign({channel:c,on:on},slsPrefs(i)));
     if(on) toast("Recording slot "+(i+1)+" to a WAV file. It keeps recording while you drive; press Stop recording to finish.",6000);
@@ -2018,7 +2047,7 @@ async function slPoll(){
     slSyncCfg(j);
     SL.logging=!!j.logging; SL.live=!!(j.logging||j.running); SL.radio=j.radio||"";
     SLS.sound=j.sound||{};
-    $("bSlStart").style.display=(SL.manualStop&&!j.logging)?"inline-block":"none"; $("bSlStop").style.display=(!SL.manualStop&&!j.logging&&(j.running||SLP2.on))?"inline-block":"none";
+    $("bSlStart").style.display=(SL.manualStop&&!j.logging)?"inline-block":"none"; $("bSlStop").style.display=(!SL.manualStop&&!j.logging&&(j.running||slAnyPan()))?"inline-block":"none";
     $("slTag").textContent=j.logging?"logging":(j.running?"live":"");
     $("slStatus").textContent=j.error?("Stopped: "+j.error):(j.logging?(SL.paused?"Logging, paused by you.":(SL.autoPaused?"Logging, paused (stopped).":"")):"");
     if(!j.logging) for(const k in SLH) SLH[k]=[];
@@ -2030,13 +2059,14 @@ function slSyncCfg(j){ const c=j&&j.cfg; if(!c||slTuneTimer||slUndo||SL.pushing|
   (c.channels||[]).slice(0,4).forEach((ch,i)=>{ const m=rowEl("cm",i); if(!m) return;
     const set=(el,v)=>{ if(el&&!mine(el)&&String(el.value)!==String(v)) el.value=v; };
     set(m,ch.mhz===undefined?"":ch.mhz); set(rowEl("cb",i),ch.bw_khz); set(rowEl("cc",i),ch.cal_db); set(rowEl("cr",i),radNorm(ch));
-    const pm=slp(i).pmode, sdm=(rowEl("cr",i).value==="sdrplay"&&pm)?(SLMODE[pm]||pm):""; set(rowEl("cmd",i),sdm||(ch.mode||"AM").toUpperCase()); });      /* an SDRplay slot keeps the mode picked here: a late reply from the server must not turn it back */
+    const pm=slp(i).pmode, sdm=(isSdSlot(i)&&pm)?(SLMODE[pm]||pm):""; set(rowEl("cmd",i),sdm||(ch.mode||"AM").toUpperCase()); });      /* an SDRplay slot keeps the mode picked here: a late reply from the server must not turn it back */
   if(c.rtl_gain_db&&!SL.rtlT) SL.rtlGain=Object.assign({},c.rtl_gain_db);
-  if(c.sdr_live!==undefined&&!SL.liveBusy) SL.liveSel=+c.sdr_live;
+  if(!SL.liveSel){ try{ SL.liveSel=JSON.parse(localStorage.getItem("ntLiveSel")||"{}")||{}; }catch(e){ SL.liveSel={}; } }
+  if(c.sdr_live!==undefined&&+c.sdr_live>=0&&!SL.liveBusy&&SL.liveSel.sdrplay===undefined) SL.liveSel.sdrplay=+c.sdr_live;
   if(c.hl2_speed&&c.hl2_speed!==SL.speed&&document.activeElement!==$("viewSpd")){ SL.speed=c.hl2_speed; $("viewSpd").value=c.hl2_speed; }
   const g=(id,v)=>{ const el=$(id); if(el&&!mine(el)&&!slGainT&&String(el.value)!==String(v)) el.value=v; };
   g("hl2g",c.hl2_gain_db); g("ifgr",c.if_gain_db); g("rfgr",c.rf_gain_state); gainSync(); }
-function slWanted(){ if(!formFilled) return false; if(!$("practice").checked&&!useSdr()&&!useHl2()&&!useRtl()&&!useAnan()) return false; return [0,1,2,3].some(k=>rowFilled(k)&&rowEl("cr",k).value!=="sdrplay"); }
+function slWanted(){ if(!formFilled) return false; if(!$("practice").checked&&!useSdr()&&!useHl2()&&!useRtl()&&!useAnan()) return false; return [0,1,2,3].some(k=>rowFilled(k)&&!isSdSlot(k)); }      /* nothing to start when the live-view engine owns every filled slot (the SDRplay, or an RTL dongle) */
 async function slAuto(j){
   if(j.logging||j.running||SL.manualStop||SL.starting||(typeof PAN!=="undefined"&&(PAN.on||PAN.viewOnly))||!slWanted()) return;
   if(Date.now()-SL.lastTry<15000) return;
@@ -2044,9 +2074,9 @@ async function slAuto(j){
   try{ await api0("/api/config",readForm()); await api0("/api/slices/start",{}); SL.startErr=""; }
   catch(e){ SL.startErr=e.message; }
   SL.starting=false; }
-async function slRestart(){ if(SL.logging) return; try{ await api0("/api/slices/stop",{}); SLP2.on=false; SLP2.tok++; SLP2.force=true; SLP2.lastTry=0; await api0("/api/pan/stop",{}); }catch(e){} SL.lastTry=0; SL.startErr=""; }
+async function slRestart(){ if(SL.logging) return; try{ await api0("/api/slices/stop",{}); slPanResetAll(); await api0("/api/pan/stop",{all:true}); }catch(e){} SL.lastTry=0; SL.startErr=""; }
 async function slStart(){ SL.manualStop=false; try{localStorage.removeItem("ntManualStop");}catch(e){} SL.lastTry=0; await guard(async()=>{ await api("/api/config",readForm()); SL.starting=true; try{ await api("/api/slices/start",{}); SL.startErr=""; }finally{ SL.starting=false; } }); slPoll(); }
-async function slStop(){ SL.manualStop=true; try{localStorage.setItem("ntManualStop","1");}catch(e){} await guard(async()=>{ await api("/api/slices/stop",{}); SLP2.on=false; SLP2.tok++; await api("/api/pan/stop",{}); }); slPoll(); }
+async function slStop(){ SL.manualStop=true; try{localStorage.setItem("ntManualStop","1");}catch(e){} await guard(async()=>{ await api("/api/slices/stop",{}); slPanResetAll(); await api("/api/pan/stop",{all:true}); }); slPoll(); }
 // ask for a new picture about 15 times a second while the slots are live (twice a second when waiting)
 const SPD_MS={smooth:25,normal:60,light:150};
 async function viewSpeed(v){ SL.speed=v; try{ await api("/api/slices/speed",{speed:v}); toast("Hermes pictures: "+({smooth:"smooth",normal:"normal",light:"light, saving effort"}[v]||v)+".",2500); }catch(e){ toast("&#9888; "+esc(e.message),6000); } }

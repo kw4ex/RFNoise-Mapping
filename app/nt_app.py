@@ -38,7 +38,7 @@ import check_setup
 import gps_detect
 import device_guard
 import make_map
-from panadapter import PAN, REC, REC_RATE, REC_HEADER
+from panadapter import PAN, pan_for, pan_all, pan_stop_all, pan_running, REC, REC_RATE, REC_HEADER
 from slices import SLICES
 import hl2
 import radio_plugins
@@ -214,7 +214,7 @@ def quit_when_closed_due(now, started, busy):
 def shutdown_program(reason):
     L.info(reason)
     try:
-        PAN.stop(); SLICES.stop(); APP.stop()
+        pan_stop_all(); SLICES.stop(); APP.stop()
     except Exception:
         pass
     kill_stray_copies()
@@ -479,9 +479,9 @@ class App:
                         "pan_follow": bool(ch.get("pan_follow")), "pan_ctr": max(0, int(float(ch.get("pan_ctr") or 0))),
                         "span_khz": min(1600.0, max(0.0, float(ch.get("span_khz") or 0))),      # Flex zoom: panadapter width asked for (0 = default)
                         "slot": slot_no})                  # the slot number on the panel, kept in the drive file
-        if for_slices:            # the live-view engine (the panadapter) owns the SDRplay; the slices preview only serves the other radios
+        if for_slices:            # the live-view engine (the panadapter) owns ONE radio (the SDRplay, or an RTL-SDR dongle); the slices preview only serves the others
             for c2 in out:
-                if c2["radio"] == "sdrplay":
+                if c2["radio"] == "sdrplay" or c2["radio"] in C.RTL_IDS:
                     c2["skip"] = True
         if not out:
             if first_err:
@@ -499,7 +499,7 @@ class App:
             self.starting = False
 
     def _start(self):
-        had_view = SLICES.running or PAN.running
+        had_view = SLICES.running or pan_running()
         known = ""
         try:                                               # the live view already found the Hermes: hand its address to the logger
             info = getattr(getattr(SLICES, "sdr", None), "radios", {}).get("hl2")
@@ -508,7 +508,7 @@ class App:
                 known = "%s,%d" % (info["ip"], int(info.get("nrx", 1)))
         except Exception:
             known = ""
-        PAN.stop(); SLICES.stop()                          # the radio can only do one job: close the panadapter first
+        pan_stop_all(); SLICES.stop()                          # the radio can only do one job: close the panadapter first
         GPSMON.release()                                   # the logger needs the GPS port to itself
         if had_view:
             time.sleep(1.2)                                # give the radio a moment to settle: a streaming Hermes ignores other programs
@@ -666,7 +666,7 @@ class App:
         """Look for every radio type that can be found. Slow (a few seconds); the page shows a message."""
         if self.running():
             raise ValueError("A drive is being recorded, so the radios are busy. Stop recording, then scan.")
-        PAN.stop(); SLICES.stop(); GPSMON.release()
+        pan_stop_all(); SLICES.stop(); GPSMON.release()
         practice = bool(self.cfg.get("practice"))
         for d in radio_plugins.DRIVERS:
             if d.planned:
@@ -677,6 +677,10 @@ class App:
                 r = {"found": [], "note": "Looking failed: %s" % e}
             r["when"] = time.strftime("%H:%M:%S")
             self.hw_cache[d.id] = r
+            try:                                           # so a missed radio can be seen in the log afterwards
+                L.info("scan: %s: %d found%s" % (d.name, len(r.get("found") or []), (" (" + str(r.get("note"))[:160] + ")") if r.get("note") else ""))
+            except Exception:
+                pass
         return self.hardware_state()
 
     def rebuild_hardware(self):
@@ -1298,8 +1302,9 @@ class Handler(BaseHTTPRequestHandler):
                     now = time.time()
                     if getattr(SLICES, "running", False):
                         SLICES.last_poll = now
-                    if getattr(PAN, "running", False) and hasattr(PAN, "last_poll"):
-                        PAN.last_poll = now
+                    for _p in pan_all():
+                        if getattr(_p, "running", False):
+                            _p.last_poll = now
                 except Exception:
                     pass
                 return self._json({"ok": True})
@@ -1328,7 +1333,7 @@ class Handler(BaseHTTPRequestHandler):
                            "practice": bool(APP.cfg.get("practice")), "error": ""}
                     out.update(j)
                     return self._json(out)
-                return self._json(PAN.get_frame(after))
+                return self._json(pan_for((q.get("radio") or [""])[0]).get_frame(after))
             if path == "/api/audio_tune":
                 return self._json({"ok": True, "tune": C.audio_tune(), "default": C.AUDIO_TUNE_DEFAULT})
             if path == "/api/slices/audio":
@@ -1382,7 +1387,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(206, data[start:end + 1], "audio/wav", hdr)
                 return self._send(200, data, "audio/wav", hdr)
             if path == "/api/pan/audio":
-                data, last = PAN.get_audio(int((q.get("after") or ["0"])[0] or 0))
+                data, last = pan_for((q.get("radio") or [""])[0]).get_audio(int((q.get("after") or ["0"])[0] or 0))
                 return self._send(200, data, "application/octet-stream",
                                   {"X-Seq": str(last), "X-Rate": str(C_AUDIO_RATE)})
             if path == "/api/blockers":
@@ -1491,7 +1496,7 @@ class Handler(BaseHTTPRequestHandler):
             from radios import cat_engine
             if APP.running() or APP.starting:
                 raise ValueError("A drive is being recorded, so the radios are busy. Stop recording, then test.")
-            SLICES.stop(); PAN.stop()                # the live view may hold the cable
+            SLICES.stop(); pan_stop_all()                # the live view may hold the cable
             ent = {"model": str(b.get("model") or ""), "port": str(b.get("port") or ""), "baud": b.get("baud") or 0,
                    "civ_addr": str(b.get("civ_addr") or ""), "mode": "control" if str(b.get("mode")) == "control" else "follow"}
             if APP.cfg.get("practice"):
@@ -1503,11 +1508,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/pan/start":
             if APP.running() or APP.starting:
                 raise ValueError("Stop logging first. The radio can only do one job at a time.")
-            if not APP.cfg.get("use_sdrplay", True) and not APP.cfg.get("practice"):
+            if str(b.get("radio") or "sdrplay") in C.RTL_IDS:
+                if not APP.cfg.get("use_rtl") and not APP.cfg.get("practice"):
+                    raise ValueError("The listening view uses the RTL-SDR dongle, which is not ticked in 'Your radios'.")
+            elif not APP.cfg.get("use_sdrplay", True) and not APP.cfg.get("practice"):
                 raise ValueError("The listening panadapter uses the SDRplay radio, which is not ticked in 'Your radios'. "
                                  "Use the Slots above to watch your frequencies (or Thetis / SDR Console to listen).")
-            PAN.start(b, bool(APP.cfg.get("practice")))
-            return {"ok": True, "radio": PAN.name}
+            _pan = pan_for(b.get("radio"))
+            _pan.start(b, bool(APP.cfg.get("practice")))
+            return {"ok": True, "radio": _pan.name}
         if path == "/api/pan/watch":              # while logging: choose which frequency to watch (-1 = none)
             if not APP.running():
                 raise ValueError("Start logging first. (To listen, use Start panadapter instead.)")
@@ -1541,7 +1550,7 @@ class Handler(BaseHTTPRequestHandler):
                 APP.logger_call("/set", {"spacing_ft": sp, "sample_mode": mode, "interval_s": iv}, timeout=3)
             return {"ok": True, "spacing_ft": sp, "sample_mode": mode, "interval_s": iv}
         if path == "/api/pan/set":
-            PAN.set(b)
+            pan_for(b.get("radio")).set(b)
             return {"ok": True}
         if path == "/api/clientlog":
             msg = str(b.get("msg", ""))[:600]
@@ -1553,11 +1562,13 @@ class Handler(BaseHTTPRequestHandler):
             open_path(out, reveal=True)
             return {"ok": True, "file": os.path.basename(out), "dir": os.path.dirname(out)}
         if path == "/api/rec/start":
-            if APP.running() or not PAN.running:
+            _pan = pan_for(b.get("radio"))
+            if APP.running() or not _pan.running:
                 raise ValueError("Start the panadapter first (recording saves what you hear, and you cannot listen while logging).")
             if REC.active():
                 raise ValueError("Already recording.")
-            p = PAN.params
+            REC.owner = _pan
+            p = _pan.params
             mode = str(p.get("mode", "AM"))
             name = "%s_%.4fMHz_%s.wav" % (time.strftime("%Y-%m-%d_%H%M%S"), float(p.get("tune", 0)) / 1e6, mode)
             REC.start(os.path.join(APP.rec_dir, name))
@@ -1676,7 +1687,10 @@ class Handler(BaseHTTPRequestHandler):
             SLICES.stop()
             return {"ok": True}
         if path == "/api/pan/stop":
-            PAN.stop()
+            if b.get("all"):
+                pan_stop_all()
+            else:
+                pan_for(b.get("radio")).stop()
             return {"ok": True}
         if path == "/api/start":
             APP.update_cfg(b)
@@ -1773,10 +1787,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/hardware/scan":
             return {"ok": True, **APP.scan_hardware()}
         if path == "/api/perftest":
-            PAN.stop(); SLICES.stop(); GPSMON.release()
+            pan_stop_all(); SLICES.stop(); GPSMON.release()
             return {"ok": True, "perf": APP.perf_test()}
         if path in ("/api/check", "/api/fulltest", "/api/gps_detect", "/api/rtl_diag"):
-            PAN.stop(); SLICES.stop(); GPSMON.release()
+            pan_stop_all(); SLICES.stop(); GPSMON.release()
         if path == "/api/check":
             if APP.running():
                 return {"ok": True, "results": [{"name": "Logging", "status": "info",
@@ -1837,7 +1851,7 @@ class Handler(BaseHTTPRequestHandler):
             res = gps_detect.find_gps(budget_s=45, listen=2.5)
             return {"ok": True, **res}
         if path in ("/api/quit", "/api/restart"):
-            PAN.stop(); SLICES.stop()
+            pan_stop_all(); SLICES.stop()
             APP.stop()
             kill_stray_copies()                              # 0.4.0f: no old copy may be left holding the radio
             port = APP.port

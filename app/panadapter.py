@@ -212,6 +212,92 @@ class SdrplaySource:
         self.dev = None
 
 
+class RtlSource(SdrplaySource):
+    """An RTL-SDR dongle through SoapySDR, for the listening panadapter (same streaming as the SDRplay)."""
+    DIRECT_BELOW_HZ = 24_000_000                 # an RTL-SDR Blog V3 hears HF only through "direct sampling"
+
+    def __init__(self, center, rate, radio="rtl1", gain_db=30.0, auto_gain=False, **kw):
+        SoapySDR, note = C.find_soapy()
+        if SoapySDR is None:
+            raise ValueError("The radio library (SoapySDR) is not available. " + str(note) +
+                             " Press 'Health check' for help, or tick Practice mode.")
+        from SoapySDR import SOAPY_SDR_RX, SOAPY_SDR_CF32
+        self.S, self.RX, self.CF32 = SoapySDR, SOAPY_SDR_RX, SOAPY_SDR_CF32
+        import nt_logger as RL
+        devs, dnote = RL.rtl_list()
+        k = C.RTL_IDS.index(radio) if radio in C.RTL_IDS else 0
+        if not devs:
+            raise ValueError("No RTL-SDR dongle was found. Is it plugged in directly, and is another program using it? " + str(dnote))
+        if k >= len(devs):
+            raise ValueError("The slot says RTL-SDR %d, but only %d dongle%s found." % (k + 1, len(devs), " was" if len(devs) == 1 else "s were"))
+        pick = devs[k]
+        unique = bool(pick["serial"]) and sum(1 for d in devs if d["serial"] == pick["serial"]) == 1
+        args = {"driver": "rtlsdr", "serial": pick["serial"]} if unique else {"driver": "rtlsdr", "rtl": str(pick["pos"])}
+        self.name = "RTL-SDR %d (%s)" % (k + 1, pick["serial"] or pick["label"])
+        self.dev = SoapySDR.Device(args)
+        self.stream = None
+        self._direct = None
+        self.rate = rtl_rate(rate)
+        self.center = float(center)
+        self._buf = np.zeros(1, np.complex64)
+        self._dc = None
+        self._apply_rate(self.rate)
+        self.set_gain(auto_gain=auto_gain, gain_db=gain_db)
+        self._tune()
+        self.stream = self.dev.setupStream(self.RX, self.CF32)
+        self.dev.activateStream(self.stream)
+
+    def _apply_rate(self, rate):
+        self.dev.setSampleRate(self.RX, 0, float(rate))
+        try:
+            self.dev.setBandwidth(self.RX, 0, float(rate) * 0.9)
+        except Exception:
+            pass
+
+    def _tune(self):
+        want = 2 if self.center < self.DIRECT_BELOW_HZ else 0
+        if want != self._direct:
+            try:
+                self.dev.writeSetting("direct_samp", str(want))
+            except Exception:
+                pass
+            self._direct = want
+        self.dev.setFrequency(self.RX, 0, self.center)
+
+    def set_center(self, hz):
+        self.center = float(hz)
+        self._tune()
+        self._dc = None                                # the spike changes with the frequency: measure it again
+
+    def set_rate(self, rate):
+        SdrplaySource.set_rate(self, rtl_rate(rate))
+        self._dc = None
+
+    def read(self, n):
+        """An RTL-SDR has a fixed spike (a constant offset) at the very centre of its picture, made by the dongle's own electronics.
+        Left in, it is what the signal meter reads when a slot is tuned to the centre, and it hides a weak AM carrier there.
+        It is measured as a slow average (about 1 s) and taken away: a real carrier that is more than a hertz from the centre is not touched."""
+        x = SdrplaySource.read(self, n)
+        m = complex(x.mean())
+        if self._dc is None:
+            self._dc = m
+        else:
+            a = 1.0 - math.exp(-(n / float(self.rate)) / 1.0)
+            self._dc += a * (m - self._dc)
+        return x - np.complex64(self._dc)
+
+    def set_gain(self, auto_gain=False, gain_db=30.0, **kw):
+        try:
+            self.dev.setGainMode(self.RX, 0, bool(auto_gain))
+        except Exception:
+            pass
+        if not auto_gain:
+            try:
+                self.dev.setGain(self.RX, 0, float(gain_db))
+            except Exception:
+                pass
+
+
 # ----------------------------------------------------------------------------
 # Receiver (mixer -> decimate -> filter -> demodulate)
 # ----------------------------------------------------------------------------
@@ -247,6 +333,77 @@ def _design(mode, bw, block):
     while m < block + ntaps:
         m *= 2
     return np.fft.fft(h, m).astype(np.complex64), ntaps, m, shift
+
+
+class _Reader:
+    """Reads blocks from the radio in a thread of its own, while the main loop works on the block before.
+    Without it the loop reads (about 30 ms), then works (about 10 ms), and a block of 40 ms of radio takes longer than 40 ms:
+    the radio's own buffer overflows and the sound has small gaps. Changes to the radio (tuning, speed, gain) wait for the read in progress."""
+    MAXQ = 6                                         # blocks waiting (0.24 s); older ones are dropped, so the sound stays close to live
+
+    def __init__(self, src, nblock):
+        self.src, self.n = src, nblock
+        self.q = collections.deque()
+        self.cv = threading.Condition()
+        self.io = threading.Lock()                   # held while the radio is read or changed
+        self.want = 0                                # a change is waiting for the radio
+        self.run = True
+        self.err = None
+        self.drops = 0
+        self.th = threading.Thread(target=self._work, name="live-read", daemon=True)
+        self.th.start()
+
+    def _work(self):
+        try:
+            while self.run:
+                if self.want:
+                    time.sleep(0.002)
+                    continue
+                with self.io:
+                    if not self.run:
+                        break
+                    x = self.src.read(self.n)
+                with self.cv:
+                    self.q.append(x)
+                    while len(self.q) > self.MAXQ:
+                        self.q.popleft()
+                        self.drops += 1
+                    self.cv.notify()
+        except Exception as e:
+            with self.cv:
+                self.err = e
+                self.cv.notify()
+
+    def get(self, timeout=5.0):
+        end = time.time() + timeout
+        with self.cv:
+            while not self.q:
+                if self.err is not None:
+                    raise self.err
+                left = end - time.time()
+                if left <= 0:
+                    raise RuntimeError("The radio stopped sending data (no samples for %.0f s). Was it unplugged?" % timeout)
+                self.cv.wait(min(left, 0.5))
+            return self.q.popleft()
+
+    def change(self, fn, *a, **k):
+        """Run fn (a change to the radio) when no read is in progress; blocks already waiting are thrown away (they are from before the change)."""
+        self.want += 1
+        try:
+            with self.io:
+                r = fn(*a, **k)
+        finally:
+            self.want -= 1
+        with self.cv:
+            self.q.clear()
+        return r
+
+    def set_block(self, n):
+        self.n = n
+
+    def stop(self):
+        self.run = False
+        self.th.join(timeout=6.0)
 
 
 class Receiver:
@@ -402,7 +559,15 @@ class Receiver:
 # The panadapter itself (runs in its own thread)
 # ----------------------------------------------------------------------------
 DEFAULTS = {"center": 7_150_000.0, "rate": 2_000_000, "tune": 7_150_000.0, "mode": "AM", "bw": 6000.0,
-            "squelch": -120.0, "auto_gain": False, "if_gain": 40, "rf_state": 0}
+            "squelch": -120.0, "auto_gain": False, "if_gain": 40, "rf_state": 0, "radio": "sdrplay", "gain_db": 30.0}
+RTL_MAX_RATE = 2_000_000          # an RTL-SDR dongle cannot stream faster than about 2.4 MS/s
+
+
+def rtl_rate(rate):
+    """The sample rates a dongle really accepts are about 0.25 MS/s or 0.9 to 3.2 MS/s (not 500,000). Pick the nearest of the three that
+    also divide evenly into the sound rate: 250,000, 1,000,000 or 2,000,000."""
+    r = int(rate)
+    return 250_000 if r <= 250_000 else (1_000_000 if r <= 1_000_000 else RTL_MAX_RATE)
 
 
 # ----------------------------------------------------------------------------
@@ -548,14 +713,19 @@ class Panadapter:
             self.stop()
         p = dict(DEFAULTS)
         p.update(self._clean(params))
+        if p["radio"] != "sdrplay":
+            p["rate"] = rtl_rate(p["rate"])
         self.practice = bool(practice)
         self.error = ""
         if practice:
             src = MockSource(p["center"], p["rate"])
         else:
             try:
-                src = SdrplaySource(p["center"], p["rate"], auto_gain=p["auto_gain"],
-                                    if_gain=p["if_gain"], rf_state=p["rf_state"])
+                if p["radio"] != "sdrplay":
+                    src = RtlSource(p["center"], p["rate"], radio=p["radio"], gain_db=p["gain_db"], auto_gain=p["auto_gain"])
+                else:
+                    src = SdrplaySource(p["center"], p["rate"], auto_gain=p["auto_gain"],
+                                        if_gain=p["if_gain"], rf_state=p["rf_state"])
             except Exception as e:
                 L.warn("the panadapter could not open the radio: %s" % e)
                 raise
@@ -584,9 +754,13 @@ class Panadapter:
         c = self._clean(params)
         with self.lock:
             for k, v in c.items():
+                if k == "rate" and self.params.get("radio", "sdrplay") != "sdrplay":
+                    v = rtl_rate(v)
+                if k == "radio":
+                    continue                                    # the radio is chosen when the view starts
                 if self.params.get(k) != v:
                     self.params[k] = v
-                    if k in ("center", "rate", "auto_gain", "if_gain", "rf_state"):
+                    if k in ("center", "rate", "auto_gain", "if_gain", "rf_state", "gain_db"):
                         self._pending.add(k)
 
     def _clean(self, b):
@@ -608,6 +782,11 @@ class Panadapter:
                 o["bw"] = float(min(max(float(b["bw"]), 50.0), 300_000.0))
             if "squelch" in b:
                 o["squelch"] = float(min(max(float(b["squelch"]), -120.0), 0.0))
+            if "radio" in b:
+                r = str(b["radio"])
+                o["radio"] = r if (r == "sdrplay" or r in C.RTL_IDS) else "sdrplay"
+            if "gain_db" in b:
+                o["gain_db"] = float(min(max(float(b["gain_db"]), 0.0), 50.0))
             if "auto_gain" in b:
                 o["auto_gain"] = bool(b["auto_gain"])
             if "if_gain" in b:
@@ -651,28 +830,35 @@ class Panadapter:
         avg = None
         nblock = int(rate * BLOCK_S)
         discard = 2
+        stat = {"t0": time.time(), "n": 0, "read": 0.0, "work": 0.0}      # a status line in the log every 10 s (frames per second, time spent reading and working)
+        L.info("live view [%s] started: %.4f MHz, %d samples/s" % (self.params.get("radio", "sdrplay"), self.params["center"] / 1e6, rate))
         awin = np.hanning(AUDIO_NFFT).astype(np.float32)
         abuf = np.zeros(AUDIO_NFFT, np.float32)
+        rd = _Reader(src, nblock)
         try:
             while self.running:
                 if time.time() - self.last_poll > IDLE_STOP_S:
+                    L.info("live view [%s] stopped: the page stopped asking for pictures for %d s" % (self.params.get("radio", "sdrplay"), IDLE_STOP_S))
                     break
                 with self.lock:
                     p = dict(self.params)
                     pend, self._pending = self._pending, set()
                 if "rate" in pend:
-                    src.set_rate(p["rate"])
+                    nblock = int(p["rate"] * BLOCK_S)
+                    rd.change(lambda: (src.set_rate(p["rate"]), rd.set_block(nblock)))
                     rate = p["rate"]
                     rx.set_rate(rate)
-                    nblock = int(rate * BLOCK_S)
                     avg = None
                     discard = 3
                 if "center" in pend:
-                    src.set_center(p["center"])
+                    rd.change(src.set_center, p["center"])
                     discard = 3
-                if pend & {"auto_gain", "if_gain", "rf_state"}:
-                    src.set_gain(auto_gain=p["auto_gain"], if_gain=p["if_gain"], rf_state=p["rf_state"])
-                x = src.read(nblock)
+                if pend & {"auto_gain", "if_gain", "rf_state", "gain_db"}:
+                    rd.change(lambda: src.set_gain(auto_gain=p["auto_gain"], if_gain=p["if_gain"], rf_state=p["rf_state"], gain_db=p["gain_db"]))
+                _t1 = time.time()
+                x = rd.get()
+                _t2 = time.time()
+                stat["read"] += _t2 - _t1
                 if discard > 0:
                     discard -= 1
                     continue
@@ -696,6 +882,10 @@ class Panadapter:
                 abuf = np.concatenate((abuf, a))[-AUDIO_NFFT:]
                 aspec = np.abs(np.fft.rfft(abuf * awin)) ** 2 / (AUDIO_NFFT * float(np.sum(awin ** 2)))
                 adb = 10.0 * np.log10(aspec[:AUDIO_BINS] + 1e-10)
+                stat["pk"] = float(np.argmax(aspec[2:]) + 2) * AUDIO_RATE / float(AUDIO_NFFT)     # strongest tone in the sound, for the log
+                stat["pkshare"] = float(aspec[2:].max() / (aspec[2:].sum() + 1e-20))
+                stat["mode"], stat["off"], stat["sm"] = p["mode"], off, rx.smeter
+                stat["sq"], stat["gain"], stat["ag"] = p["squelch"], p.get("gain_db", 0), p.get("auto_gain", False)
                 with self.lock:
                     self.seq += 1
                     self.aseq += 1
@@ -710,14 +900,37 @@ class Panadapter:
                         "audio_rate": AUDIO_RATE,
                     }
                     self.audio.append((self.aseq, audio.tobytes()))
-                REC.feed(audio)
+                if REC.owner is self:
+                    REC.feed(audio)
+                stat["n"] += 1
+                stat["work"] += time.time() - _t2
+                if time.time() - stat["t0"] >= 10.0:
+                    el = time.time() - stat["t0"]
+                    behind = stat["n"] / el < 22.0 or rd.drops > 0
+                    if not (behind or time.time() - stat.get("lastlog", 0.0) >= 300.0):      # a status line every 5 minutes, or at once when the picture falls behind
+                        rd.drops = 0
+                        stat.update(t0=time.time(), n=0, read=0.0, work=0.0)
+                        continue
+                    stat["lastlog"] = time.time()
+                    L.info("live view [%s]: %.1f pictures/s, reading %.0f ms and processing %.0f ms per picture (a picture is %.0f ms of radio); %d blocks dropped because the computer was too slow" % (
+                        self.params.get("radio", "sdrplay"), stat["n"] / el, 1000 * stat["read"] / max(1, stat["n"]), 1000 * stat["work"] / max(1, stat["n"]), 1000 * BLOCK_S, rd.drops))
+                    rd.drops = 0
+                    L.info("live view [%s] sound: mode %s, %.1f kHz from the centre, signal %.0f dB, strongest tone %.0f Hz (%.0f%% of the sound); squelch %s, gain %.0f dB%s" % (
+                        self.params.get("radio", "sdrplay"), stat.get("mode"), stat.get("off", 0) / 1e3, stat.get("sm", 0), stat.get("pk", 0), 100 * stat.get("pkshare", 0),
+                        "off" if stat.get("sq", -120) <= -119 else "%.0f dB" % stat.get("sq", 0), stat.get("gain", 0), " (automatic)" if stat.get("ag") else ""))
+                    stat.update(t0=time.time(), n=0, read=0.0, work=0.0)
         except Exception as e:
             self.error = "%s: %s" % (type(e).__name__, e)
             L.error("the panadapter stopped", e)
             print("Panadapter stopped:", self.error, file=sys.stderr)
         finally:
             self.running = False
-            REC.stop()
+            if REC.owner is self:
+                REC.stop()
+            try:
+                rd.stop()
+            except Exception:
+                pass
             try:
                 src.close()
             except Exception:
@@ -725,4 +938,29 @@ class Panadapter:
             self.src = None
 
 
-PAN = Panadapter()
+PAN = Panadapter()                 # the SDRplay's live view (and the wide panadapter)
+PANS = {}                          # one more live view for each RTL-SDR dongle in use ("rtl1".."rtl4"), so every radio can play sound at once
+REC.owner = PAN                    # the recorder saves what ONE live view plays (chosen when recording starts)
+
+
+def pan_for(radio):
+    """The live-view engine that runs this radio (the SDRplay's when no radio is named)."""
+    r = str(radio or "sdrplay")
+    if r not in C.RTL_IDS:
+        return PAN
+    if r not in PANS:
+        PANS[r] = Panadapter()
+    return PANS[r]
+
+
+def pan_all():
+    return [PAN] + list(PANS.values())
+
+
+def pan_stop_all():
+    for p in pan_all():
+        p.stop()
+
+
+def pan_running():
+    return any(p.running for p in pan_all())

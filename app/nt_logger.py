@@ -706,7 +706,9 @@ class RtlSdr(SoapySdr):
             except Exception:
                 pass
             self._direct = want
-        self.dev.setFrequency(self.RX, 0, lo)
+        if lo != getattr(self, "_lo", None):                   # one slot on this dongle: do not re-program the tuner every picture (keeps it streaming like a real panadapter)
+            self.dev.setFrequency(self.RX, 0, lo)
+            self._lo = lo
 
 
 KNOWN_HL2 = None          # (ip, receivers) when the control panel hands over a radio it already found

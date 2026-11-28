@@ -34,7 +34,7 @@ th{background:#f0f3f7}
 
 <div class="box toc"><b>Contents</b><br>
 <a href="#need">1. What you need</a> &middot; <a href="#install">2. Download and install</a> &middot; <a href="#radio">3. The radio driver</a> &middot; <a href="#practice">4. First try (no hardware)</a> &middot;
-<a href="#gps">5. Connect the GPS</a> &middot; <a href="#collect">6. Collect data</a> &middot; <a href="#tools">Newer tools</a> &middot; <a href="#where">7. Where your data is stored</a> &middot;
+<a href="#gps">5. Connect the GPS</a> &middot; <a href="#collect">6. Collect data</a> &middot; <a href="#tools">Newer tools</a> &middot; <a href="#best">Best use: what each radio can do</a> &middot; <a href="#where">7. Where your data is stored</a> &middot;
 <a href="#maps">8. Make, view, print, save, email maps</a> &middot; <a href="#hunt">9. Finding the noise source</a> &middot; <a href="#accuracy">10. Accuracy and calibration</a> &middot;
 <a href="#trouble">11. Troubleshooting</a> &middot; <a href="#more">12. Updating, moving, uninstalling</a> &middot; <a href="#thanks">About and thanks</a></div>
 
@@ -56,8 +56,8 @@ th{background:#f0f3f7}
 <h2 id="install">2. Download and install</h2>
 <p>RFI Trail comes as <b>one download for each kind of computer</b>. Each one is a zip file with a short <span class="k">START_HERE.txt</span> inside. No account is needed, and nothing is sent anywhere.</p>
 <ul>
- <li><b>Mac:</b> <span class="k">RFI_Trail_Mac_v2.0.0j.zip</span> (the folder of the same name is the unzipped copy)</li>
- <li><b>Windows 10 / 11:</b> <span class="k">RFI_Trail_Windows_v2.0.0j.zip</span></li>
+ <li><b>Mac:</b> <span class="k">RFI_Trail_Mac_v2.0.0k.zip</span> (the folder of the same name is the unzipped copy)</li>
+ <li><b>Windows 10 / 11:</b> <span class="k">RFI_Trail_Windows_v2.0.0k.zip</span></li>
 </ul>
 <div class="box tip">The installer works as an <b>update</b> too: run the newer package's installer and it replaces the program and keeps your drives, maps, recordings and settings.</div>
 
@@ -162,12 +162,12 @@ th{background:#f0f3f7}
 <p>Each of your four frequencies is a <b>slot</b>, and each slot is a <b>full panadapter</b>: a big spectrum (signal strength across a slice of the band) with a scrolling <b>waterfall</b> underneath (signals coming and going over time). The slots are stacked one under the other; scroll down to see them all, or switch to the Compact view in <b>Settings</b> to fit all four on one screen. <span class="btn">Pop out</span> opens one slot in its own browser tab, as big as you like.</p>
 <ol>
  <li><b>Choose a radio for the slot.</b> Top right of each slot, <b>Radio</b> lists <b>Off</b> (skip this slot) and every radio you have set up (SDRplay, Hermes Lite 2, ANAN, RTL-SDR dongles, FlexRadio, CAT radios). You can use one, two, three or all four slots: picking a radio switches a slot on (a starting frequency is filled in for you), and Off switches it off but remembers its settings. The same choice is in the <b>Readings and frequencies</b> table in box 1; both change together at once.</li>
- <li><b>Hermes slots</b> are always live: the Hermes Lite 2 reads all of its receivers at the same instant. <b>SDRplay slots</b> share one tuner, so only one SDRplay slot can be <b>Live</b> at a time. Press the <b>Live</b> button on an SDRplay slot to make it the live one. The lowest-numbered SDRplay slot is live until you choose, and your choice is remembered. The other SDRplay slots keep all their settings and show their <b>last picture</b>, marked &ldquo;not live&rdquo;, until you press their Live button.</li>
+ <li><b>Hermes slots</b> are always live: the Hermes Lite 2 reads all of its receivers at the same instant. <b>SDRplay and RTL-SDR slots:</b> each of these radios has its own live view with sound, running at the same time as the others. A radio has <b>one tuner</b>, so if two slots use the same radio, only one can show at a time. <b>Click the slot you want</b> (or type in its frequency box) and the radio switches to it, which takes 2&ndash;3 seconds. The other slot keeps its settings and its <b>last picture</b>, marked &ldquo;paused&rdquo;. There is no Live button to press.</li>
  <li><b>Tune:</b> type a frequency, use the <b>&minus;</b> and <b>+</b> buttons or the mouse wheel (the <b>Step</b> goes from 100&nbsp;Hz to 1&nbsp;MHz), or <b>click a signal</b> on the picture. <b>Left and Right arrow keys</b> tune the slot you last touched (hold Shift for ten steps). <b>Jump to band</b> tunes the slot to a band (this includes CB). <b>Lock</b> stops the frequency changing by accident (clicks, wheel, keys, memories and band jumps); you can still change everything else. The slot's frequency is the frequency that is <b>measured and mapped</b>, so tuning a slot changes what the drive records.</li>
  <li><b>Mode and filter:</b> Hermes slots offer AM, SAM, USB, LSB and narrow FM. SDRplay slots also offer CW and broadcast FM. SAM (&ldquo;synchronous AM&rdquo;) locks onto the carrier and often sounds cleaner on a fading or slightly mistuned station. The <b>Filter</b> list sets the receive bandwidth (the green band on the picture). The yellow stripe is the part that is <b>measured</b> (the Width box).</li>
  <li><b>Band view (SDRplay slots):</b> <b>Centre</b> is the middle of the picture and can differ from the tuned frequency. <b>Width of view</b> is how much spectrum you see (250&nbsp;kHz to 8&nbsp;MHz). The &#9664; &#9654; buttons slide the view, <b>Centre on tuned</b> puts the tuned frequency in the middle, and you can also <b>drag the picture left or right</b> to slide it. Tick <b>whole band on jump</b> to have Jump to band choose the width so the whole band fits (bands wider than 8&nbsp;MHz show their middle part). The grey edges of an SDRplay picture are less accurate. Hermes slots show the radio&rsquo;s own window (96, 192 or 384&nbsp;kHz around the tuned frequency, set by <b>Detail per frequency</b>); their <b>Zoom</b> slider magnifies it.</li>
  <li><b>The dB scale:</b> <b>Auto scale</b> keeps the noise floor and the strongest signal in view. To set it by hand, <b>drag the dB numbers</b> at the left of the picture up or down (the wheel there stretches the scale; double-click them to go back to automatic).</li>
- <li><b>Listen:</b> raise the <b>volume</b> slider above 0 to hear a slot; tick <b>Mute</b> to silence it without losing the volume. Any number of slots can play at once (the live SDRplay slot and any Hermes slots). <b>Squelch</b> silences the sound when the signal is weaker than the setting (far left = off). The small picture under the controls, <b>what you hear</b>, shows the sound spectrum. <b>AGC</b> (Hermes only): Off keeps the background noise at its true level next to the signals (best for hunting noise); Slow, Medium and Fast level the volume. <b>&#9679; Record</b> saves what you hear to a small WAV file (see <b>Audio recordings</b> below). A Hermes slot keeps recording while you drive; sound from the SDRplay cannot be listened to or recorded while logging.</li>
+ <li><b>Listen:</b> raise the <b>volume</b> slider above 0 to hear a slot; tick <b>Mute</b> to silence it without losing the volume. Any number of slots can play at once (the showing slot of each SDRplay or RTL-SDR radio, and any Hermes slots), but you hear them mixed together, so use <b>Mute</b> or the volume to pick what you listen to. <b>Squelch</b> silences the sound when the signal is weaker than the setting (far left = off). The small picture under the controls, <b>what you hear</b>, shows the sound spectrum. <b>AGC</b> (Hermes only): Off keeps the background noise at its true level next to the signals (best for hunting noise); Slow, Medium and Fast level the volume. <b>&#9679; Record</b> saves what you hear to a small WAV file (see <b>Audio recordings</b> below). A Hermes slot keeps recording while you drive; sound from the SDRplay or an RTL-SDR dongle cannot be listened to or recorded while logging.</li>
  <li><b>Gain:</b> the Hermes has one <b>Gain</b> slider for the whole radio (the Hermes slots move together). The SDRplay has <b>IF attenuation</b> (20&ndash;59&nbsp;dB) and <b>RF attenuation</b> (0&ndash;27) sliders, a <b>Reset</b> button (IF 40, RF 0) and <b>Auto gain (listening only)</b>. These are the same settings used for recording, which always uses fixed gain: switch Auto gain off when measuring. A red <b>OVERLOAD</b> message on a Hermes slot means a strong signal is overloading the radio; lower the gain.</li>
  <li><b>Controls that do not apply are hidden.</b> A slot only shows what its radio can do: the Hermes has no IF/RF attenuators, auto gain, centre/width controls or CW/broadcast FM, and the SDRplay has no AGC choice or zoom.</li>
  <li><b>Known-frequency markers:</b> small yellow labels on the pictures mark the 40 CB channels, time stations (WWV, CHU), NOAA weather, ham calling and beacon frequencies, airband and marine channels and FRS/GMRS. <b>Click a label</b> to tune that slot to it with a suitable mode. Use the tick boxes in the <b>Markers and memory frequencies</b> box (under the slots) to hide the groups you do not want. Labels that would overlap are skipped until you zoom in.</li>
@@ -256,6 +256,64 @@ th{background:#f0f3f7}
 <h3>Bigger, bolder text</h3>
 <p>The top bar, the drive bar, the status boxes, the slots, Settings, Hardware setup and the map pages use larger, bolder type for reading at a glance. <b>A&minus;</b> and <b>A+</b> change the size of the bar under the title. Maps made with older versions are shown with the same larger text.</p>
 
+<h2 id="best">Best use: what each radio can do, and the catches</h2>
+<p>This page tells you what to expect from each radio and each feature, so there are no surprises. Anything marked <b>untested</b> has been tried only with pretend radios, not yet on real hardware.</p>
+
+<h3>The radios side by side</h3>
+<table>
+<tr><th>Radio</th><th>Receivers at the same moment</th><th>Range</th><th>Sound and recording</th><th>Catches</th></tr>
+<tr><td><b>SDRplay RSP1</b> (USB)</td><td>One tuner. Two slots on it take turns.</td><td>HF to VHF and airband</td><td>Yes. Not while logging.</td><td>The outer 6% of its picture is less accurate (shaded grey). While logging it retunes for every reading, so it shows a small history line, not a picture.</td></tr>
+<tr><td><b>RTL-SDR dongles</b> (USB, up to 4)</td><td>One tuner <b>per dongle</b>. Different dongles run side by side.</td><td>About 24&nbsp;MHz to 1.7&nbsp;GHz. Below 24&nbsp;MHz the V3 uses direct sampling (weaker).</td><td>Yes. Not while logging. Tried on one RTL-SDR Blog V3 (FM, weather, VHF/UHF); HF not judged yet.</td><td>Picture width at most 2&nbsp;MHz. Below about 1.7&nbsp;MHz it is weak. Different dongles have different gain, so compare a place only with the same slot. Needs a powered hub for several.</td></tr>
+<tr><td><b>Hermes Lite 2</b> (network)</td><td>Several. All slots live together.</td><td>Up to about 38&nbsp;MHz</td><td>Yes, also while driving.</td><td>Use a cable, not Wi-Fi. Strong stations can overload it: the program warns you and offers to lower the gain.</td></tr>
+<tr><td><b>ANAN</b> (network)</td><td>Several. All slots live together.</td><td>Up to about 55&nbsp;MHz</td><td>Yes.</td><td>Same network advice as the Hermes.</td></tr>
+<tr><td><b>FlexRadio</b> (Control mode)</td><td>Each slot has its own slice and panadapter inside the radio.</td><td>As the radio</td><td>Yes in Control mode.</td><td>Zoom changes the radio&rsquo;s own panadapter width (25&nbsp;kHz to 1.6&nbsp;MHz).</td></tr>
+<tr><td><b>Icom, Yaesu, Kenwood, Elecraft</b> (CAT cable)</td><td>One. It follows the radio&rsquo;s own frequency.</td><td>As the radio</td><td>No</td><td>Gives a level reading only (a flat line), no spectrum picture.</td></tr>
+</table>
+
+<h3>Two slots on one tuner</h3>
+<ol>
+ <li>An SDRplay or an RTL dongle can listen to only one frequency at a time. If two slots use the same one, <b>click the slot you want</b> and the radio switches to it.</li>
+ <li>The switch takes 2&ndash;3 seconds. Do not click back and forth quickly: the picture restarts each time.</li>
+ <li>The slot you left keeps its settings and shows its last picture, marked <b>paused</b>.</li>
+ <li>Slots on different radios never affect each other. Hermes, ANAN and Flex slots do not take turns at all.</li>
+</ol>
+
+<h3>Zoom</h3>
+<ul>
+ <li>On the SDRplay, RTL, Hermes and ANAN the Zoom control (&minus; / slider / +) magnifies the part of the picture around your tuned frequency, up to 16 times. It cannot show more than the radio is sending: the RTL and SDRplay width is set in <b>Band view</b>.</li>
+ <li>On a Flex, Zoom changes the radio&rsquo;s own panadapter width instead, so the picture is real detail, not a magnified one.</li>
+ <li>Hold <b>Ctrl</b> (or <b>&#8984;</b> on a Mac) and scroll on the picture to zoom.</li>
+</ul>
+
+<h3>Tuning with the mouse or trackpad</h3>
+<ul>
+ <li>Scroll on a picture, or two-finger swipe on a Mac, to tune. On a Mac, <b>swipe up raises the frequency</b>. If that feels backwards for you, untick <b>Swipe up = frequency up</b> in <b>Settings</b>.</li>
+ <li>Click or drag on the picture to tune. The padlock on a slot locks its frequency against accidents.</li>
+</ul>
+
+<h3>Listening</h3>
+<ol>
+ <li>Raise a slot&rsquo;s <b>volume</b> above 0 to hear it.</li>
+ <li>Every slot that has its volume up plays at once, mixed together. Use <b>Mute</b> to silence one.</li>
+ <li><b>Record</b> saves what one slot plays as a small WAV file. Recording and listening to an SDRplay or RTL slot stop while logging, because the radio is busy measuring.</li>
+ <li>Your browser may hold the sound back until you click once on the page.</li>
+</ol>
+
+<h3>Logging versus watching</h3>
+<ul>
+ <li>While you log a drive, the radio&rsquo;s time goes to the readings. The SDRplay and the RTL dongles show their latest reading and a history line, and the sound stops. Hermes, ANAN and Flex slots stay fully live.</li>
+ <li><b>Pause recording</b> brings every slot back to full life until you press it again.</li>
+</ul>
+
+<h3>Load on your computer</h3>
+<ul>
+ <li>Each SDRplay or RTL radio runs its own receiver, which does a lot of maths about 25 times a second. One or two are fine. Four dongles plus an SDRplay at once can slow an older computer. If the fan runs hard or the page lags, use fewer radios or a narrower width.</li>
+ <li>Each dongle sends about 4&nbsp;MB of data a second. Use a <b>powered USB hub</b> or separate ports for several.</li>
+ <li>A page hidden behind other windows keeps the radios running for a while. Close the page to let them go.</li>
+</ul>
+
+<div class="box warn"><b>Before a real drive,</b> do a short test drive near home with the same radios, slots and antennas you will use. Check that every slot you rely on shows signals and that the dots appear at the spacing you expect.</div>
+
 <h2 id="where">7. Where your data is stored</h2>
 <p>Everything you create is in one folder: on a Mac, the <b>RFI Trail</b> folder in your home folder (not inside Documents: macOS blocks programs from Documents); on Windows, the install folder itself (normally <b>C:\RadioScripts\RFI_Trail</b>). The window's footer shows its exact path, and <span class="btn">Open my data folder</span> opens it.</p>
 <table>
@@ -296,19 +354,19 @@ th{background:#f0f3f7}
 </ol>
 Only <b>one program</b> can use the radio at a time: close Thetis or SDR Console on the Mac first. A radio that is still sending to another program does not answer a second program&rsquo;s search.</div>
 
-<h3>RTL-SDR dongles (not yet tried on real dongles)</h3>
-<p>An <b>RTL-SDR dongle</b> (for example the <b>RTL-SDR Blog V3</b>) is a small, low-priced USB radio. You can plug in <b>up to four</b>. Each dongle is one receiver that works on its own, so several dongles read <b>at the same moment</b>, and <b>any dongle can serve any of the four slots</b> (even two slots on one dongle, which then take turns). Because this part is new and was built without real dongles, treat it as a <b>testing feature</b> and tell us what you find.</p>
+<h3>RTL-SDR dongles (tried on one RTL-SDR Blog V3)</h3>
+<p>An <b>RTL-SDR dongle</b> (for example the <b>RTL-SDR Blog V3</b>) is a small, low-priced USB radio. You can plug in <b>up to four</b>. Each dongle is one receiver that works on its own, so several dongles read <b>at the same moment</b>, and <b>any dongle can serve any of the four slots</b> (even two slots on one dongle, which then take turns). It has been tried on one RTL-SDR Blog V3 on a Mac (FM broadcast, weather and VHF/UHF); HF and CB with a suitable antenna have not been judged yet, so treat it as a <b>testing feature</b> and tell us what you find.</p>
 <ol>
  <li><b>Drivers (once).</b><br>
   <b>Windows:</b> the radio library <b>PothosSDR</b> already contains the RTL-SDR driver. If you have no SDRplay, run the installer and answer <b>yes</b> to the SDRplay question so it sets up PothosSDR and Python 3.9, then skip the SDRplay driver page. Then give each dongle its USB driver with the free tool <b>Zadig</b> (zadig.akeo.ie): plug in <b>one</b> dongle, open Zadig, choose <b>Options &rarr; List All Devices</b>, pick the entry that reads <b>Bulk-In, Interface (Interface 0)</b> (never your keyboard or mouse), make sure <b>WinUSB</b> is shown, press <b>Replace Driver</b>, wait for the message, and repeat for each dongle. This changes only that dongle.<br>
   <b>Mac:</b> the installer offers to add the drivers (step 3b). Later, open <b>Hardware setup</b> and press <b>Install the RTL-SDR drivers</b> (needs Homebrew, which the installer can set up), then plug the dongle in and press <b>Check my dongle</b>: it checks the USB ports, the drivers and the Python match and gives one plain answer, with a one-click fix such as <b>Use my dongle</b> (ticks RTL-SDR, unticks SDRplay). Each check is saved as a report in the Reports folder. No driver swap is needed.</li>
  <li>In the program, under <b>Radios</b> in <b>Hardware setup</b>, tick <b>RTL-SDR dongles</b> and press <span class="btn">Find my dongles</span>. It lists the dongles it sees as <b>RTL-SDR 1</b>, <b>2</b>, &hellip; in order of their serial numbers.</li>
  <li><b>Give each dongle its own serial number (one minute each).</b> New dongles often all carry the same number, so the computer cannot tell them apart and the slots could swap after a replug. With <b>only one dongle plugged in</b>, open a command window (Windows: the <b>bin</b> folder of PothosSDR; Mac: Terminal) and type <b>rtl_eeprom -s 00000001</b>, answer <b>y</b>, unplug and replug. Do the next dongle with <b>00000002</b>, and so on. <b>Find my dongles</b> warns you while two dongles still share a number.</li>
- <li>In any slot's <b>Radio</b> chooser pick <b>RTL-SDR 1</b> to <b>4</b>. The slot shows a live picture of about <b>2&nbsp;MHz</b> around the frequency, with a <b>Gain</b> slider for that dongle (0&ndash;49&nbsp;dB, start at 30; higher hears weaker signals but overloads sooner). Each dongle has its own gain.</li>
+ <li>In any slot's <b>Radio</b> chooser pick <b>RTL-SDR 1</b> to <b>4</b>. The slot shows a live picture of about <b>2&nbsp;MHz</b> around the frequency, with a waterfall, a <b>Zoom</b> control, <b>Band view</b> (centre and width, up to 2&nbsp;MHz), the receive <b>filter</b>, volume and <b>Record</b> for listening, and a <b>Gain</b> slider for that dongle (0&ndash;49&nbsp;dB, start at 30; higher hears weaker signals but overloads sooner). Each dongle has its own gain. If a signal seems weak, check that <b>Squelch</b> is <b>off</b> (it is saved for each slot; a squelch set higher than the signal silences the sound completely). If the picture goes flat when you raise the gain, the dongle is overloaded by strong stations: lower the gain.</li>
  <li><b>HF with the V3:</b> below about 24&nbsp;MHz the program switches the dongle into its <b>direct sampling</b> mode by itself (the V3&rsquo;s HF input). HF is weaker than VHF on these dongles; leave the V3&rsquo;s bias tee off unless your antenna needs power.</li>
 </ol>
-<div class="box tip"><b>Good to know.</b> Use a <b>powered USB hub</b> for more than one dongle, keep the hub and its cables away from the antennas (ferrite beads on the cables help), and expect a little radio noise from the hub itself. Dongle slots show pictures and record readings, but have <b>no sound and no zoom yet</b>. Levels from different dongles are not directly comparable (different gain), so compare a place only with readings from the <b>same slot</b>. With four dongles streaming together, test a short drive at home first.</div>
-<div class="box tip"><b>Slots 1&ndash;4.</b> The slots are described in full in <b>The four slots</b> above. In short: each frequency is a full panadapter with a waterfall; pick <b>Off</b>, <b>Hermes</b> or <b>SDRplay</b> for each; one SDRplay slot is <b>Live</b> at a time; Hermes slots have sound and WAV recording even while you drive.</div>
+<div class="box tip"><b>Good to know.</b> Use a <b>powered USB hub</b> for more than one dongle, keep the hub and its cables away from the antennas (ferrite beads on the cables help), and expect a little radio noise from the hub itself. Dongle slots show a live picture, play sound and record, like the SDRplay. The <b>Best use</b> section above lists the catches. Levels from different dongles are not directly comparable (different gain), so compare a place only with readings from the <b>same slot</b>. With four dongles streaming together, test a short drive at home first.</div>
+<div class="box tip"><b>Slots 1&ndash;4.</b> The slots are described in full in <b>The four slots</b> above. In short: each frequency is a full panadapter with a waterfall; pick <b>Off</b> or a radio for each; two slots on the same SDRplay or dongle take turns (click the one you want); Hermes slots have sound and WAV recording even while you drive.</div>
 
 <h2 id="maps">8. Make, view, print, save and email maps</h2>
 <h3>Make a map</h3>

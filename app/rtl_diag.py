@@ -247,15 +247,22 @@ def run(cfg=None, other_programs=True):
 
     # 4. SoapySDRUtil
     su_state = "skip"
+    su_text = ""; su_info = ""
     if tools["SoapySDRUtil"]:
         rc, su_text = _run([tools["SoapySDRUtil"], "--find=driver=rtlsdr"], 20)
-        if "driver=rtlsdr" in su_text.lower() and "found 0" not in su_text.lower() and "no devices found" not in su_text.lower() and re.search(r"found device", su_text, re.I):
+        try:
+            rc2, su_info = _run([tools["SoapySDRUtil"], "--info"], 20)
+        except Exception as e:
+            su_info = "(could not run: %s)" % e
+        if re.search(r"driver\s*=\s*rtlsdr", su_text.lower()) and "found 0" not in su_text.lower() and "no devices found" not in su_text.lower() and re.search(r"found device", su_text, re.I):
             su_state = "ok"
             add("SoapySDR", "ok", "SoapySDR sees the dongle (the library RFI Trail uses).")
         elif "no devices found" in su_text.lower() or "found 0" in su_text.lower() or su_text.strip():
             su_state = "none"
             add("SoapySDR", "fix" if (usb_state == "seen" or rt_state == "ok") else "info",
                 "SoapySDR does not see a dongle" + (" even though rtl_test does: the SoapySDR RTL module (soapyrtlsdr) is missing or broken. Reinstall the drivers." if rt_state == "ok" else "."))
+            if re.search(r"abi|mismatch|version", (su_text + " " + su_info), re.I) and re.search(r"abi.*mismatch|mismatch.*abi|failed to load|dlopen", (su_text + " " + su_info), re.I):
+                add("SoapySDR modules", "fix", "SoapySDR found the RTL-SDR module but refused to load it (a version clash between SoapySDR and soapyrtlsdr). Reinstalling both together normally fixes this.")
             if rt_state == "ok" and brew:
                 fixes.append({"id": "install_drivers", "label": "Reinstall the RTL-SDR drivers", "note": "Runs  brew reinstall soapysdr soapyrtlsdr librtlsdr."})
         else:
@@ -339,11 +346,11 @@ def run(cfg=None, other_programs=True):
     fixes = [f for i, f in enumerate(fixes) if f["id"] not in [g["id"] for g in fixes[:i]]]
 
     res = {"ok": True, "answer": answer, "checks": checks, "fixes": fixes, "dongle_ok": bool(dongle_ok)}
-    res["report"] = save_report(res, devs, rt_text)
+    res["report"] = save_report(res, devs, rt_text, su_text, su_info)
     return res
 
 
-def save_report(res, devs, rt_text):
+def save_report(res, devs, rt_text, su_text="", su_info=""):
     try:
         d = os.path.join(C.data_dir(), "Reports")
         os.makedirs(d, exist_ok=True)
@@ -354,6 +361,7 @@ def save_report(res, devs, rt_text):
             lines.append("[%s] %s: %s" % (c["status"].upper(), c["name"], c["detail"]))
         lines += ["", "USB devices seen:"] + ["  %s  %s:%s" % (x.get("name", ""), "%04x" % x["vendor"] if x.get("vendor") is not None else "?", "%04x" % x["product"] if x.get("product") is not None else "?") for x in devs]
         lines += ["", "rtl_test output:", (rt_text or "(not run)")[:2000]]
+        lines += ["", "SoapySDRUtil --find=driver=rtlsdr said:", (su_text or "(not run)")[:2000], "", "SoapySDRUtil --info said:", (su_info or "(not run)")[:3000]]
         with open(p, "w", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
         return p

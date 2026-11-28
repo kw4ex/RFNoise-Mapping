@@ -6,17 +6,21 @@ Not made or approved by SDRplay, Microsoft or any radio maker.
 Find where radio noise (power lines, poles, noisy buildings) is strongest: drive a route with a radio
 and a GPS and the program draws the readings as coloured dots on a street map.
 
-WHAT IS NEW SINCE 2.0.0a (versions b to j)
+WHAT IS NEW SINCE 2.0.0a (versions b to k)
   - FlexRadio slots: zoom, drag the tuning bar to retune, a Centre button and Keep centred, and Mute radio speaker.
   - GPS wording now fits whichever phone app you use (GPS2IP, NMEA Gps...). "Hide unused" hides slots with no radio.
   - Point at anything and press ? for help. The top bar and the Compact and Car views are tidier (no wrapping or overlap).
   - Map pages: the boxes fold up to their title, and the colour bar is a two-handle slider for Min and Max.
-    The full list is in docs/release-notes/v2.0.0j.md.
+    The full list is in docs/release-notes/v2.0.0k.md.
+  - RTL-SDR dongles have the full live view (spectrum, waterfall, zoom, sound, squelch, gain). There is no Live button any more:
+    every radio that can listen is live all the time, and where two slots share one tuner you touch the slot you want.
+    FM broadcast plays in wide FM by itself. The dongle's centre spike no longer fools the meter. No more sound dropouts.
+    The user guide has a new section, "Best use".
   - Phone and tablet access is on by default: scan the QR code on the main screen to open a page built
     for a small screen (see the user guide). Allow RFI Trail through the Windows firewall when asked.
   - Closing the browser window closes the program (a setting, on by default; never during a drive).
   - A Picture smoothness setting makes the panadapter line smoother (drawing only, readings unchanged).
-  Note: these Windows changes were tested on a Mac only; Windows testing of 2.0.0j is still to do.
+  Note: these Windows changes were tested on a Mac only; Windows testing of 2.0.0k is still to do.
 
 WHAT YOU NEED
   - A Windows 10 or 11 computer (a laptop for the car).
