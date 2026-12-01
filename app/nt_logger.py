@@ -695,6 +695,11 @@ class RtlSdr(SoapySdr):
 
     def _open_device(self, SoapySDR):
         devs, note = rtl_list()
+        for _ in range(10):                      # 3.0.0b: a dongle the live view has only just let go can take a few seconds to show up again
+            if devs:
+                break
+            time.sleep(1.0)
+            devs, note = rtl_list()
         if not devs:
             L.error("no RTL-SDR dongle found by SoapySDR: " + note)
             raise RuntimeError("No RTL-SDR dongle was found. Is it plugged in, and are its drivers installed "

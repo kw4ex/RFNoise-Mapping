@@ -1315,7 +1315,7 @@ async function findHl2(){
 function hl2GainReset(){ $("hl2g").value=15; gainChanged("hl2"); }
 
 /* ---------- slots: four live panadapters ---------- */
-const PAGE_VER="3.0.0b";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
+const PAGE_VER="3.0.0c";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
 
 /* ----- sound settings (2.0.0a): AGC-off volume, AGC strength, AGC recovery speed ----- */
 let AUDIO_T=null, audioTimer=0;
@@ -2023,11 +2023,11 @@ function radiosFollowSlots(){ const names={hl2:["useHl2","Hermes Lite 2"],anan:[
 /* 3.0.0b: calibration belongs to the RADIO, not the slot. Change a slot's calibration and every slot using that radio changes with it; move a slot to another radio and it takes that radio's calibration. */
 let RADCAL={};
 function calSync(){ const cc=[...document.querySelectorAll(".cc")], cr=[...document.querySelectorAll(".cr")]; if(!cc.length) return;
-  cr.forEach((r,i)=>{ const rad=r.value, c=cc[i]; if(!c||!rad||rad==="off"||rad==="auto") return;
-    if(c._r===undefined){ c._r=rad; if(RADCAL[rad]===undefined) RADCAL[rad]=+c.value||0; return; }
+  cr.forEach((r,i)=>{ const rad=r.value, c=cc[i]; if(!c||!rad||rad==="off"||rad==="auto") return; const v=+c.value||0;
+    if(c._r===undefined){ c._r=rad; c._v=v; if(RADCAL[rad]===undefined) RADCAL[rad]=v; return; }
     if(c._r!==rad){ c._r=rad; if(RADCAL[rad]===undefined) RADCAL[rad]=0; }
-    else if((+c.value||0)!==(RADCAL[rad]||0)) RADCAL[rad]=+c.value||0; });
-  cr.forEach((r,i)=>{ const c=cc[i], v=RADCAL[r.value]; if(c&&v!==undefined&&(+c.value||0)!==v) c.value=v; const h=$("hwCc"+i); if(h&&c&&document.activeElement!==h&&h.value!==c.value) h.value=c.value; }); }
+    else if(v!==c._v) RADCAL[rad]=v;          /* only a slot whose box was really changed sets the radio's value */ });
+  cr.forEach((r,i)=>{ const c=cc[i], v=RADCAL[r.value]; if(!c) return; if(v!==undefined&&(+c.value||0)!==v) c.value=v; c._v=+c.value||0; const h=$("hwCc"+i); if(h&&document.activeElement!==h&&h.value!==c.value) h.value=c.value; }); }
 function chEdited(){ calSync(); radiosFollowSlots(); clearTimeout(slTuneTimer); slTuneTimer=setTimeout(slPush,250); }      // the readings table is live too
 
 /* ----- sound: any slot plays when its volume is above 0 and it is not muted ----- */

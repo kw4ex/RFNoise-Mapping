@@ -395,6 +395,20 @@ def _worker_main(conn, kind, kw):
         os._exit(0)                         # the main program is gone
 
 
+_HELPERS = []                      # every radio helper process that is running (so none can be left behind holding a dongle)
+
+
+def kill_helpers(tag=None):
+    """Force every radio helper (or just the ones for one radio, e.g. "rtl1") to end, and wait until it has."""
+    for h in list(_HELPERS):
+        if tag is None or h.tag == tag:
+            h._kill()
+            try:
+                _HELPERS.remove(h)
+            except ValueError:
+                pass
+
+
 class ProcSource:
     """The same face as the other sources, but the radio lives in a helper process (see above)."""
 
@@ -402,10 +416,13 @@ class ProcSource:
         import multiprocessing as mp
         ctx = mp.get_context("spawn")
         self.kind = kind
+        self.tag = str(kw.get("radio") or kind)
+        kill_helpers(self.tag)                         # an older helper for this same radio would still hold it
         self.conn, child = ctx.Pipe()
         self.proc = ctx.Process(target=_worker_main, args=(child, kind, kw), daemon=True, name="radio-" + kind)
         self.proc.start()
         child.close()
+        _HELPERS.append(self)
         self._id = 0
         self._n = 0
         self.name, self.rate, self.center, self._direct = "", int(kw.get("rate", 0)), float(kw.get("center", 0)), 0
@@ -495,7 +512,12 @@ class ProcSource:
                 self.proc.join(2.0)
             if self.proc.is_alive() and hasattr(self.proc, "kill"):
                 self.proc.kill()
+                self.proc.join(2.0)
         except Exception:
+            pass
+        try:
+            _HELPERS.remove(self)
+        except ValueError:
             pass
 
     def close(self):
@@ -1000,6 +1022,9 @@ class Panadapter:
         if t is not None and t.is_alive() and t is not threading.current_thread():
             t.join(timeout=4)
         self.thread = None
+        sr = self.src
+        if sr is not None and hasattr(sr, "_kill"):      # the loop did not finish in time: end the helper anyway, so the dongle is free
+            sr._kill()
 
     def set(self, params):
         c = self._clean(params)
@@ -1305,6 +1330,7 @@ def pan_all():
 def pan_stop_all():
     for p in pan_all():
         p.stop()
+    kill_helpers()                                      # 3.0.0b: whatever is left of a helper goes too, before the logger needs the radios
 
 
 def pan_running():
