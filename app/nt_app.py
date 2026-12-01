@@ -1355,7 +1355,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"drives": APP.drives(), "maps": APP.maps(), "exports": APP.exports()})
             if path == "/api/pan/frame":
                 after = int((q.get("after") or ["-1"])[0] or -1)
-                if APP.running():                      # logging: show the logger's own band picture
+                if APP.running() and ((q.get("radio") or [""])[0] or "sdrplay") not in getattr(APP, "panel_radios", ()):      # logging: show the logger's own band picture (3.0.0e: not for a radio whose live view the logger reads from; that keeps its own picture)
                     try:
                         j = APP.logger_call("/spectrum?after=%d" % after, timeout=1.0)
                     except Exception:

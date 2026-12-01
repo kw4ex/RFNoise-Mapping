@@ -1165,7 +1165,7 @@ const BUSY_MSG={"/api/audio_tune":"Saving the sound settings","/api/cat/flex_fin
  "/api/backup":"Making a backup zip of all your data",
  "/api/kml":"Making the Google Earth file",
  "/api/quickmap":"Making the quick map from your newest drive",
- "/api/start":"Starting the radio and GPS",
+ "/api/start":"Starting logging and the GPS (a few seconds)",
  "/api/stop":"Stopping and saving your drive",
  "/api/gps_detect":"Looking for the GPS on the USB ports",
  "/api/gps_iphone":"Looking for the iPhone and listening to its GPS app (up to 20 seconds)",
@@ -1315,7 +1315,7 @@ async function findHl2(){
 function hl2GainReset(){ $("hl2g").value=15; gainChanged("hl2"); }
 
 /* ---------- slots: four live panadapters ---------- */
-const PAGE_VER="3.0.0d";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
+const PAGE_VER="3.0.0e";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
 
 /* ----- sound settings (2.0.0a): AGC-off volume, AGC strength, AGC recovery speed ----- */
 let AUDIO_T=null, audioTimer=0;
@@ -1647,7 +1647,7 @@ async function slEngine(){
   for(const rad of rads) await slEngineOne(rad); }
 async function slEngineOne(rad){
   const s=slp2(rad); if(s.busy) return;
-  const want=(SL.logging||SL.manualStop)?-1:slLiveOf(rad);
+  const want=((SL.logging&&$("practice").checked)||SL.manualStop)?-1:slLiveOf(rad);      /* 3.0.0e: a dongle's or the SDRplay's live view stays on while logging (the logger reads from it) */
   if(want<0){ if(s.on){ s.on=false; s.tok++; if(!SL.logging) try{ await api0("/api/pan/stop",{radio:rad}); }catch(e){} } return; }
   if(s.on&&s.slot===want) return;
   if(Date.now()-s.lastTry<(s.err?15000:1500)) return;
@@ -1674,7 +1674,7 @@ function slPanFrame(j,rad){ const i=slp2(rad).slot; if(i<0||!isSdSlot(i)||radOf(
   d._frozen=j; d._f=j; slDraw(i,j); }
 function slPanAudioSync(){ const wanted={};
   for(const rad in SLPS){ const s=SLPS[rad], i=s.slot, p=i>=0?slp(i):null;
-    const want=s.on&&p&&isSdSlot(i)&&radOf(i)===rad&&slLiveOf(rad)===i&&!SL.logging&&p.vol>0&&!p.mute&&!MUTE_ALL&&(!POPSLOT||POPSLOT===i+1)&&!popClaimed(i);
+    const want=s.on&&p&&isSdSlot(i)&&radOf(i)===rad&&slLiveOf(rad)===i&&(!SL.logging||!$("practice").checked)&&p.vol>0&&!p.mute&&!MUTE_ALL&&(!POPSLOT||POPSLOT===i+1)&&!popClaimed(i);
     if(want){ wanted["pan:"+rad]=1; const o=slsChan("pan:"+rad); o.on=true; if(!o.timer) slsPoll("pan:"+rad); slsGainSet(i); } }
   for(const c in SLS.ch){ if(String(c).indexOf("pan:")===0&&!wanted[c]){ const o=SLS.ch[c]; o.on=false; clearTimeout(o.timer); o.timer=null; } } }
 function slScopeSd(i,cv){ const F=slFit(cv); if(!F) return; const g=cv.getContext("2d"), W=F.W, H=F.H, sc=F.sc, f=slotEl(i)._f; g.fillStyle="#0b1620"; g.fillRect(0,0,W,H);
@@ -1839,7 +1839,7 @@ function slDraw(i,f,force){
 /* ----- one pass over the four panels, many times a second ----- */
 function slMsg(i){ if(SL.manualStop) return "Live view is stopped. Press <b>Start live view</b> (above) to use the radio again.";
   { const w=(SL.warn||{})[i+1]; if(w) return "This slot cannot be used: "+esc(w)+"<br><span style='font-size:12px'>Change this slot's Radio in its header (above), or tick that radio in <b>Hardware setup</b>. The other slots keep running.</span>"; }
-  if(SL.starting) return "Starting the radio... (a few seconds)";
+  if(SL.starting) return isSdSlot(i)&&!$("practice").checked?"Waiting for the radio...":"Starting the radio... (a few seconds)";      /* the SDRplay and the dongles are not restarted by Start logging */
   if(PAN&&PAN.on) return "The wide panadapter below is using the radio. Press its Stop button and this slot comes back.";
   if(!$("practice").checked&&!useSdr()&&!useHl2()&&!useRtl()&&!useAnan()&&!CAT.some(c=>c.model)) return "Tick a radio under <b>Your radios</b> in box 1 above (or use Practice mode).";
   if(SL.startErr) return "The radio is not available: "+esc(SL.startErr)+"<br><span style='font-size:12px'>Change the slot's frequency or Radio in the slot's header (above) to fix this. Trying again every 15 seconds.</span>";
@@ -1850,7 +1850,7 @@ function slRender(j){
   const fr=j.frames||[]; SL.warn=j.warn||{}; SL.health=j.health||{}; SL.byCh={}; fr.forEach(f=>{SL.byCh[f.channel]=f;});
   ensureSlots(); slMemRender(); const calEls=[...document.querySelectorAll(".cc")];
   for(let i=0;i<4;i++){ const d=slotEl(i), p=slp(i), c=slotCh(i), q=s=>d.querySelector(s), liveI=slLiveOf(radOf(i));
-    const sdNow=c>=0&&isSdSlot(i)&&!SL.logging;
+    const sdNow=c>=0&&isSdSlot(i)&&(!SL.logging||!$("practice").checked);
     const f0=sdNow?(d._frozen||null):(c>=0?SL.byCh[c]:null);
     let f=f0;
     if(sdNow){ if(liveI===i&&!(f0&&Date.now()-f0._at<2500)) f=null; }       // the live slot's picture must be fresh; the others keep their last picture
@@ -1869,7 +1869,7 @@ function slRender(j){
     { const st=q(".slStep"), bs=q(".slsBw"), ag=q(".slsAgc"); if(document.activeElement!==st&&st.value!==p.step) st.value=p.step||"1";
       if(document.activeElement!==bs&&bs.value!==(p.bwsel||"")) bs.value=p.bwsel||""; if(document.activeElement!==ag&&ag.value!==(p.agc||"medium")) ag.value=p.agc||"medium"; }
     const rad=filled?slRadioFor(i,f):""; d._rad=rad; d._pan=filled&&isSdSlot(i); d.dataset.pan=d._pan?"1":"";
-    if(d._pan&&!SL.logging){ const mhz=parseFloat(cm.value)||0, inFm=mhz>=87.5&&mhz<=108.0, pm=p.pmode||"";     /* the FM broadcast band is listened to in broadcast FM; it goes back when you leave the band, and a mode you pick yourself is left alone */
+    if(d._pan&&(!SL.logging||!$("practice").checked)){ const mhz=parseFloat(cm.value)||0, inFm=mhz>=87.5&&mhz<=108.0, pm=p.pmode||"";     /* the FM broadcast band is listened to in broadcast FM; it goes back when you leave the band, and a mode you pick yourself is left alone */
       if(!inFm&&p.fmUser) p.fmUser=false;
       if(inFm&&!p.fmAuto&&!p.fmUser&&(pm==="AM"||pm==="NFM"||pm==="SAM")){ p.fmPrev=pm; p.fmAuto=true; slSetMode(i,"WFM"); }
       else if(!inFm&&p.fmAuto){ p.fmAuto=false; const b0=p.fmPrev||"AM"; p.fmPrev=""; slSetMode(i,b0); } }
@@ -2069,7 +2069,7 @@ async function slsSync(){
   SL.syncBusy=false; }
 async function slsMode(i){ try{ const c=slotCh(i); if(c>=0&&(SLS.sound[String(c)]||{}).listen||(c>=0&&(SLS.sound[String(c)]||{}).rec_file)) await api("/api/slices/sound_mode",Object.assign({channel:c},slsPrefs(i))); }catch(e){ toast("&#9888; "+esc(e.message),6000);} }
 async function slsRec(i){ const c=slotCh(i); if(c<0) return;
-  if(isSdSlot(i)){ if(SL.logging){ toast("Sound cannot be recorded while logging (the SDRplay is busy measuring).",6000); return; }
+  if(isSdSlot(i)){ if(SL.logging&&$("practice").checked){ toast("Sound cannot be recorded while logging (the SDRplay is busy measuring).",6000); return; }
     try{ if(REC.on){ const j=await api("/api/rec/stop",{}); REC.on=false; recList(); toast("Recording saved"+(j.result?" ("+recFmt(j.result.seconds)+"). Find it in the Audio recordings box.":"."),6000); }
          else { await api("/api/rec/start",{radio:radOf(i)}); REC.on=true; REC.t0=Date.now(); toast("Recording what you hear from this slot. Press Stop recording when done.",5000); } }
     catch(e){ toast("&#9888; "+esc(e.message),7000); } return; } const on=!((SLS.sound[String(c)]||{}).rec_file);
