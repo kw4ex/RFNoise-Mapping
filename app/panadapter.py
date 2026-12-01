@@ -21,6 +21,8 @@ import numpy as np
 import nt_common as C
 import nt_log as L
 
+NO_HELPER = bool(os.environ.get("RFI_TRAIL_NO_HELPER"))        # 3.0: set to run the radios inside the main program again (for testing)
+
 FFT_N = 4096                    # spectrum resolution (bins across the whole span)
 AUDIO_RATE = 62500              # samples per second of the audio sent to the browser
 BLOCK_S = 0.04                  # one block of radio samples = 40 ms
@@ -315,6 +317,204 @@ class RtlSource(SdrplaySource):
                 self.dev.setGain(self.RX, 0, float(gain_db))
             except Exception:
                 pass
+
+
+# ----------------------------------------------------------------------------
+# 3.0: one helper process per radio. The native radio driver (SoapySDR on Windows) can crash the whole program with an
+# "access violation" when a dongle is opened, re-opened or let go. Run in a helper process of its own, such a crash only
+# ends the helper: this program notices, says so, and every other radio carries on.
+# ----------------------------------------------------------------------------
+def _is_rtl(src):
+    return isinstance(src, RtlSource) or getattr(src, "kind", "") == "rtl"
+
+
+def _make_source(kind, kw):
+    if kind == "rtl":
+        return RtlSource(kw["center"], kw["rate"], radio=kw["radio"], gain_db=kw.get("gain_db", 30.0), auto_gain=False)
+    if kind == "sdrplay":
+        return SdrplaySource(kw["center"], kw["rate"], auto_gain=kw.get("auto_gain", True),
+                             if_gain=kw.get("if_gain", 40), rf_state=kw.get("rf_state", 0))
+    if kind == "mock":
+        return MockSource(kw["center"], kw["rate"])
+    raise ValueError("unknown radio kind %r" % kind)
+
+
+def _worker_state(src):
+    return {"name": getattr(src, "name", ""), "rate": getattr(src, "rate", 0),
+            "center": getattr(src, "center", 0.0), "direct": getattr(src, "_direct", 0)}
+
+
+def _worker_main(conn, kind, kw):
+    """Runs in the helper process: owns the radio, answers commands, and streams blocks while a block size is set."""
+    try:
+        import faulthandler
+        faulthandler.enable(file=open(os.path.join(L.log_dir(), "crash_trace_helper_%s.txt" % kind), "a"), all_threads=True)
+    except Exception:
+        pass
+    try:
+        src = _make_source(kind, kw)
+    except BaseException as e:
+        try:
+            conn.send(("fail", "%s" % e))
+        except Exception:
+            pass
+        os._exit(1)
+    conn.send(("up", _worker_state(src)))
+    n = 0
+    try:
+        while True:
+            while conn.poll(0.0 if n else 0.5):
+                m = conn.recv()
+                if m[0] == "close":
+                    try:
+                        src.close()
+                    except Exception:
+                        pass
+                    os._exit(0)             # leave without destroying the driver's objects (that is what crashes on Windows)
+                _op, cid, name, a, k = m
+                try:
+                    if name == "block":
+                        n = int(a[0])
+                        res = None
+                    elif name in ("set_center", "set_rate", "set_gain"):
+                        res = getattr(src, name)(*a, **k)
+                    else:
+                        raise ValueError("unknown command " + name)
+                    conn.send(("ack", cid, True, None, _worker_state(src)))
+                except Exception as e:
+                    conn.send(("ack", cid, False, "%s: %s" % (type(e).__name__, e), _worker_state(src)))
+            if n:
+                try:
+                    x = src.read(n)
+                except Exception as e:
+                    conn.send(("err", "%s" % e))
+                    n = 0
+                    continue
+                conn.send(("data", x))
+    except (EOFError, OSError):
+        os._exit(0)                         # the main program is gone
+
+
+class ProcSource:
+    """The same face as the other sources, but the radio lives in a helper process (see above)."""
+
+    def __init__(self, kind, kw, timeout=60.0):
+        import multiprocessing as mp
+        ctx = mp.get_context("spawn")
+        self.kind = kind
+        self.conn, child = ctx.Pipe()
+        self.proc = ctx.Process(target=_worker_main, args=(child, kind, kw), daemon=True, name="radio-" + kind)
+        self.proc.start()
+        child.close()
+        self._id = 0
+        self._n = 0
+        self.name, self.rate, self.center, self._direct = "", int(kw.get("rate", 0)), float(kw.get("center", 0)), 0
+        end = time.time() + timeout
+        while True:
+            if self.conn.poll(0.2):
+                try:
+                    m = self.conn.recv()
+                except (EOFError, OSError):
+                    m = ("dead",)
+                break
+            if not self.proc.is_alive():
+                m = ("dead",)
+                break
+            if time.time() > end:
+                self._kill()
+                raise ValueError("The radio did not start within %.0f seconds." % timeout)
+        if m[0] == "fail":
+            self._kill()
+            raise ValueError(m[1])
+        if m[0] != "up":
+            self._kill()
+            raise ValueError("The radio's helper program stopped while starting (the radio driver crashed). "
+                             "Nothing else was affected. Unplug and re-plug the dongle, then press Start again.")
+        self._state(m[1])
+
+    def _state(self, st):
+        self.name, self.rate, self.center, self._direct = st["name"], st["rate"], st["center"], st["direct"]
+
+    def _dead(self):
+        return RuntimeError("The radio's helper program stopped (the radio driver crashed). The other radios are not affected. "
+                            "Press Start on this slot to try again.")
+
+    def _recv(self, timeout):
+        end = time.time() + timeout
+        while True:
+            try:
+                if self.conn.poll(0.25):
+                    return self.conn.recv()
+            except (EOFError, OSError):
+                raise self._dead()
+            if not self.proc.is_alive():
+                raise self._dead()
+            if time.time() > end:
+                raise RuntimeError("The radio did not answer in %.0f seconds." % timeout)
+
+    def _call(self, name, a=(), k=None, timeout=30.0):
+        self._id += 1
+        cid = self._id
+        try:
+            self.conn.send(("cmd", cid, name, a, k or {}))
+        except (OSError, ValueError):
+            raise self._dead()
+        while True:
+            m = self._recv(timeout)
+            if m[0] == "ack" and m[1] == cid:
+                self._state(m[4])
+                if not m[2]:
+                    raise RuntimeError(m[3])
+                return None
+            # blocks sent before the command took effect are from before the change: dropped
+
+    def read(self, n):
+        if n != self._n:
+            self._call("block", (int(n),))
+            self._n = n
+        while True:
+            m = self._recv(10.0)
+            if m[0] == "data":
+                return m[1]
+            if m[0] == "err":
+                raise RuntimeError(m[1])
+
+    def set_center(self, hz):
+        self._call("set_center", (hz,))
+
+    def set_rate(self, rate):
+        self._call("set_rate", (rate,))
+
+    def set_gain(self, **kw):
+        self._call("set_gain", (), kw)
+
+    def _kill(self):
+        try:
+            if self.proc.is_alive():
+                self.proc.terminate()
+                self.proc.join(2.0)
+            if self.proc.is_alive() and hasattr(self.proc, "kill"):
+                self.proc.kill()
+        except Exception:
+            pass
+
+    def close(self):
+        try:
+            self.conn.send(("close",))
+        except Exception:
+            pass
+        end = time.time() + 3.0
+        while time.time() < end and self.proc.is_alive():      # keep emptying the pipe: a helper stuck sending a block cannot hear "close"
+            try:
+                if self.conn.poll(0.05):
+                    self.conn.recv()
+            except Exception:
+                break
+        self._kill()
+        try:
+            self.conn.close()
+        except Exception:
+            pass
 
 
 # ----------------------------------------------------------------------------
@@ -772,10 +972,11 @@ class Panadapter:
         else:
             try:
                 if p["radio"] != "sdrplay":
-                    src = RtlSource(p["center"], p["rate"], radio=p["radio"], gain_db=p["gain_db"], auto_gain=False)        # Auto is done by the program (see auto_gain_step)
+                    kw = dict(center=p["center"], rate=p["rate"], radio=p["radio"], gain_db=p["gain_db"])        # Auto is done by the program (see auto_gain_step)
+                    src = RtlSource(auto_gain=False, **kw) if NO_HELPER else ProcSource("rtl", kw)
                 else:
-                    src = SdrplaySource(p["center"], p["rate"], auto_gain=p["auto_gain"],
-                                        if_gain=p["if_gain"], rf_state=p["rf_state"])
+                    kw = dict(center=p["center"], rate=p["rate"], auto_gain=p["auto_gain"], if_gain=p["if_gain"], rf_state=p["rf_state"])
+                    src = SdrplaySource(**kw) if NO_HELPER else ProcSource("sdrplay", kw)
             except Exception as e:
                 L.warn("the panadapter could not open the radio: %s" % e)
                 raise
@@ -874,7 +1075,7 @@ class Panadapter:
     def find_gain(self, timeout=30.0):
         """Tries the dongle's gain from low to high, looks at the raw level at each, and sets the highest gain that does not overload.
         Returns {"gain", "table": [[gain, peak %, clipped %], ...], "text"}. Takes a few seconds; the picture pauses meanwhile."""
-        if not self.running or not isinstance(self.src, RtlSource):
+        if not self.running or not _is_rtl(self.src):
             raise ValueError("Start the live view of this dongle first (give its slot a frequency), then press Find best gain.")
         if getattr(self.src, "_direct", 0) == 2:
             raise ValueError("This band (below 24 MHz) is heard by direct sampling, which bypasses the dongle's tuner, so the gain has no effect and there is "
@@ -936,7 +1137,7 @@ class Panadapter:
         awin = np.hanning(AUDIO_NFFT).astype(np.float32)
         abuf = np.zeros(AUDIO_NFFT, np.float32)
         rd = _Reader(src, nblock)
-        soft = isinstance(src, RtlSource)                 # a dongle: the program watches the raw level, and does the Auto gain itself
+        soft = _is_rtl(src)                 # a dongle: the program watches the raw level, and does the Auto gain itself
         lvwin, since = [], 0
         self._auto_g = float(self.params.get("gain_db", 30.0)) if (soft and self.params.get("auto_gain")) else None
         try:
