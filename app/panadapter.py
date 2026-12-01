@@ -339,6 +339,51 @@ def _make_source(kind, kw):
     raise ValueError("unknown radio kind %r" % kind)
 
 
+MEAS_FFT = 4096
+_MEAS_WIN = None
+
+
+def _measure_block(x, rate, lo, freq, bw):
+    """Level (dBFS) of a channel inside a block of samples taken with the radio tuned to lo; also the power spectrum (as the logger drew it)."""
+    global _MEAS_WIN
+    if _MEAS_WIN is None:
+        w = np.hanning(MEAS_FFT).astype(np.float32)
+        _MEAS_WIN = (w, float(np.sum(w ** 2)))
+    win, wp = _MEAS_WIN
+    nseg = max(1, min(8, len(x) // MEAS_FFT))
+    segs = np.asarray(x[len(x) - nseg * MEAS_FFT:]).reshape(nseg, MEAS_FFT) * win
+    spec = np.abs(np.fft.fftshift(np.fft.fft(segs, axis=1), axes=1)) ** 2
+    spec = spec.mean(axis=0) / (MEAS_FFT * wp)
+    binw = rate / float(MEAS_FFT)
+    centre = MEAS_FFT // 2 + int(round((freq - lo) / binw))
+    half = max(int(round(bw / binw / 2)), 1)
+    band = spec[max(centre - half, 0): centre + half + 1]
+    level = 10.0 * math.log10(float(band.sum()) + 1e-20)
+    return level, spec.astype(np.float32)
+
+
+MEAS_OFFSET = 200_000          # a channel that needs a retune is put this far from the centre, away from the dongle's own spike
+
+
+def _worker_measure(src, lastx, n, freq, bw):
+    """Read a channel from what the live view is already hearing. Inside the view: no retune. Outside it: one short retune and back."""
+    rate, lo = int(src.rate), float(src.center)
+    inside = lastx is not None and abs(freq - lo) + bw / 2.0 <= rate * 0.40      # (the dongle's own centre spike is already taken out of what the live view hears)
+    if inside:
+        lv, spec = _measure_block(lastx, rate, lo, freq, bw)
+        return {"level": lv, "spec": spec, "lo": lo, "rate": rate, "retuned": False}
+    off = min(MEAS_OFFSET, max(freq - 1000.0, 0.0))
+    src.set_center(freq - off)
+    nn = n or 65536
+    src.read(nn)                                   # samples still on their way from the old frequency are thrown away
+    src.read(nn)
+    x = src.read(nn)
+    lv, spec = _measure_block(x, rate, freq - off, freq, bw)
+    src.set_center(lo)                             # back to what the live view shows
+    src.read(nn)
+    return {"level": lv, "spec": spec, "lo": freq - off, "rate": rate, "retuned": True}
+
+
 def _worker_state(src):
     return {"name": getattr(src, "name", ""), "rate": getattr(src, "rate", 0),
             "center": getattr(src, "center", 0.0), "direct": getattr(src, "_direct", 0)}
@@ -361,6 +406,7 @@ def _worker_main(conn, kind, kw):
         os._exit(1)
     conn.send(("up", _worker_state(src)))
     n = 0
+    lastx = None
     try:
         while True:
             while conn.poll(0.0 if n else 0.5):
@@ -378,9 +424,12 @@ def _worker_main(conn, kind, kw):
                         res = None
                     elif name in ("set_center", "set_rate", "set_gain"):
                         res = getattr(src, name)(*a, **k)
+                        lastx = None                 # what was heard before the change is no longer what the radio hears
+                    elif name == "measure":
+                        res = _worker_measure(src, lastx, n, float(a[0]), float(a[1]))
                     else:
                         raise ValueError("unknown command " + name)
-                    conn.send(("ack", cid, True, None, _worker_state(src)))
+                    conn.send(("ack", cid, True, res, _worker_state(src)))
                 except Exception as e:
                     conn.send(("ack", cid, False, "%s: %s" % (type(e).__name__, e), _worker_state(src)))
             if n:
@@ -390,6 +439,7 @@ def _worker_main(conn, kind, kw):
                     conn.send(("err", "%s" % e))
                     n = 0
                     continue
+                lastx = x
                 conn.send(("data", x))
     except (EOFError, OSError):
         os._exit(0)                         # the main program is gone
@@ -482,7 +532,7 @@ class ProcSource:
                 self._state(m[4])
                 if not m[2]:
                     raise RuntimeError(m[3])
-                return None
+                return m[3]
             # blocks sent before the command took effect are from before the change: dropped
 
     def read(self, n):
@@ -501,6 +551,10 @@ class ProcSource:
 
     def set_rate(self, rate):
         self._call("set_rate", (rate,))
+
+    def measure(self, freq_hz, bw_hz):
+        """One channel's level from what this radio is hearing (see _worker_measure)."""
+        return self._call("measure", (float(freq_hz), float(bw_hz)), timeout=20.0)
 
     def set_gain(self, **kw):
         self._call("set_gain", (), kw)
@@ -1074,6 +1128,19 @@ class Panadapter:
         return o
 
     # ---- data for the browser
+    def measure(self, freq_hz, bw_hz):
+        """3.0.0d: a reading for the logger, taken from the radio this live view already owns (it never opens the radio itself)."""
+        rd, src = getattr(self, "rd", None), self.src
+        if not self.running or rd is None or not hasattr(src, "measure"):
+            raise RuntimeError("The live view for this radio is not running.")
+        self.last_poll = time.time()
+        rd.want += 1
+        try:
+            with rd.io:
+                return src.measure(freq_hz, bw_hz)
+        finally:
+            rd.want -= 1
+
     def get_frame(self, after=-1):
         self.last_poll = time.time()
         with self.lock:
@@ -1162,6 +1229,7 @@ class Panadapter:
         awin = np.hanning(AUDIO_NFFT).astype(np.float32)
         abuf = np.zeros(AUDIO_NFFT, np.float32)
         rd = _Reader(src, nblock)
+        self.rd = rd
         soft = _is_rtl(src)                 # a dongle: the program watches the raw level, and does the Auto gain itself
         lvwin, since = [], 0
         self._auto_g = float(self.params.get("gain_db", 30.0)) if (soft and self.params.get("auto_gain")) else None

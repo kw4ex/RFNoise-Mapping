@@ -16,6 +16,7 @@ Your data lives next to the program (Windows install: C:\\RadioScripts\\RFI_Trai
 in the "RFI Trail" folder in your home folder (Mac) - in the folders {Drives, Maps, Exports, Backups, Settings}
 """
 import argparse
+import base64
 import csv
 import json
 import math
@@ -38,7 +39,8 @@ import check_setup
 import gps_detect
 import device_guard
 import make_map
-from panadapter import PAN, pan_for, pan_all, pan_stop_all, pan_running, REC, REC_RATE, REC_HEADER
+import numpy as np
+from panadapter import PAN, PANS, pan_for, pan_all, pan_stop_all, pan_running, REC, REC_RATE, REC_HEADER
 from slices import SLICES
 import hl2
 import radio_plugins
@@ -509,7 +511,17 @@ class App:
                 known = "%s,%d" % (info["ip"], int(info.get("nrx", 1)))
         except Exception:
             known = ""
-        pan_stop_all(); SLICES.stop()                          # the radio can only do one job: close the panadapter first
+        c = self.cfg
+        # 3.0.0d: the SDRplay and the dongles keep their live view running while logging: the logger reads its readings from it.
+        # Only the other radios (Hermes, ANAN, CAT...) still need the live view closed first.
+        self.panel_radios = set()
+        if not c["practice"]:
+            self.panel_radios = {ch["radio"] for ch in self.clean_channels(c["channels"])
+                                 if ch["radio"] == "sdrplay" or ch["radio"] in C.RTL_IDS}
+        for rid, _p in [("sdrplay", PAN)] + list(PANS.items()):
+            if rid not in self.panel_radios:
+                _p.stop()
+        SLICES.stop()                                      # the radio can only do one job: close the panadapter first
         GPSMON.release()                                   # the logger needs the GPS port to itself
         if had_view:
             time.sleep(1.2)                                # give the radio a moment to settle: a streaming Hermes ignores other programs
@@ -518,6 +530,13 @@ class App:
         chans = self.clean_channels(c["channels"])
         self.active_radios = sorted({ch["radio"] for ch in chans})
         self.last_chans = chans
+        for ch in chans:                                   # make sure each of those radios has its live view running
+            rid = ch["radio"]
+            if rid in self.panel_radios and not pan_for(rid).running:
+                gdb = dict(c.get("rtl_gain_db") or {}).get(rid, 30)
+                pan_for(rid).start({"radio": rid, "center": ch["mhz"] * 1e6, "tune": ch["mhz"] * 1e6, "mode": str(ch.get("mode") or "AM"),
+                                    "bw": max(ch["bw_khz"] * 1e3, 500.0), "gain_db": gdb, "if_gain": int(c["if_gain_db"]),
+                                    "rf_state": int(c["rf_gain_state"]), "auto_gain": False}, False)
         settings_file = os.path.join(self.settings_dir, "logger_settings.json")
         with open(settings_file, "w") as f:
             json.dump({"channels": chans, "spacing_ft": max(2.0, float(c["spacing_ft"])), "paused": False,
@@ -544,6 +563,8 @@ class App:
         kw = {}
         if C.IS_WIN:
             kw["creationflags"] = 0x08000000        # CREATE_NO_WINDOW
+        if self.panel_radios:
+            kw["env"] = dict(os.environ, NT_PANEL="http://127.0.0.1:%d" % self.port)       # the logger reads those radios from the live view
         self.proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, cwd=HERE, **kw)
         # wait for it to come up (or die with a message)
         t0 = time.time()
@@ -1530,8 +1551,9 @@ class Handler(BaseHTTPRequestHandler):
                 r["error"] = r.get("message") or "The radio did not answer."       # shown as it is (otherwise the page says only 'Something went wrong')
             return r
         if path == "/api/pan/start":
-            if APP.running() or APP.starting:
-                raise ValueError("Stop logging first. The radio can only do one job at a time.")
+            _r = str(b.get("radio") or "sdrplay")
+            if (APP.running() or APP.starting) and not (_r == "sdrplay" or _r in C.RTL_IDS):
+                raise ValueError("Stop logging first. The radio can only do one job at a time.")       # (3.0.0d: the SDRplay and the dongles keep their live view while logging)
             if str(b.get("radio") or "sdrplay") in C.RTL_IDS:
                 if not APP.cfg.get("use_rtl") and not APP.cfg.get("practice"):
                     raise ValueError("The listening view uses the RTL-SDR dongle, which is not ticked in 'Your radios'.")
@@ -1541,6 +1563,11 @@ class Handler(BaseHTTPRequestHandler):
             _pan = pan_for(b.get("radio"))
             _pan.start(b, bool(APP.cfg.get("practice")))
             return {"ok": True, "radio": _pan.name}
+        if path == "/api/radio/measure":          # 3.0.0d: the logger asks the live view's radio for a channel's level (it never opens the radio itself)
+            _pan = pan_for(b.get("radio"))
+            r = _pan.measure(float(b["freq_hz"]), float(b["bw_hz"]))
+            return {"ok": True, "level": r["level"], "lo": r["lo"], "rate": r["rate"], "retuned": r["retuned"],
+                    "spec": base64.b64encode(np.asarray(r["spec"], np.float32).tobytes()).decode()}
         if path == "/api/pan/watch":              # while logging: choose which frequency to watch (-1 = none)
             if not APP.running():
                 raise ValueError("Start logging first. (To listen, use Start panadapter instead.)")

@@ -645,6 +645,57 @@ class SoapySdr:
             pass
 
 
+class RemoteRadio:
+    """3.0.0d: a radio the control panel's live view already owns. The logger never opens it: it asks the panel for each channel's level,
+    and the panel reads it from the samples the live view is hearing anyway (a channel inside the picture needs no retune at all)."""
+    multi = False
+
+    def __init__(self, rid, name):
+        self.rid, self.name = rid, name
+        self.url = os.environ.get("NT_PANEL", "").rstrip("/")
+        self._last, self.last_error = None, ""
+        self.retunes = 0
+
+    def apply_gain(self, settings):
+        pass
+
+    def measure(self, freq_hz, bw_hz, lat, lon, settings):
+        import base64, json, urllib.request
+        body = json.dumps({"radio": self.rid, "freq_hz": freq_hz, "bw_hz": bw_hz}).encode()
+        try:
+            req = urllib.request.Request(self.url + "/api/radio/measure", data=body, method="POST",
+                                         headers={"X-NT": "1", "Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=25) as r:
+                j = json.loads(r.read())
+        except Exception as e:
+            try:
+                err = json.loads(e.read()).get("error") if hasattr(e, "read") else None
+            except Exception:
+                err = None
+            self.last_error = str(err or e)
+            return float("nan")
+        self.last_error = ""
+        spec = np.frombuffer(base64.b64decode(j["spec"]), np.float32)
+        if j.get("retuned"):
+            self.retunes += 1
+        self._last = (float(j["lo"]), int(j["rate"]), spec, float(j["level"]))
+        return float(j["level"])
+
+    def last_frame(self):
+        return self._last
+
+    def spectrum(self, freq_hz, bw_hz, lat, lon, settings):
+        self.measure(freq_hz, bw_hz, lat, lon, settings)
+        return self._last
+
+    def close(self):
+        pass
+
+
+def panel_owns_radios():
+    return bool(os.environ.get("NT_PANEL"))
+
+
 RTL_IDS = C.RTL_IDS
 RTL_DIRECT_BELOW_HZ = 24_000_000                # an RTL-SDR Blog V3 hears HF only through "direct sampling"
 
