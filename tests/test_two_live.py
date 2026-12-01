@@ -7,7 +7,7 @@ chs=[{"mhz":"100.0","bw_khz":200,"cal_db":0,"radio":"rtl1","mode":"NFM"},{"mhz":
 os.makedirs(data+"/Settings",exist_ok=True)
 for p in (data+"/config.json",data+"/Settings/config.json"): json.dump({"token":"tok","practice":False,"use_rtl":True,"use_sdrplay":False,"channels":chs}, open(p,"w"))
 env=dict(os.environ,NT_DATA=data,FAKE_SOAPY_N="2",PYTHONPATH=APP+os.pathsep+ROOT+"/tests/fake_soapy")
-pr=subprocess.Popen([sys.executable, APP+"/nt_app.py","--no-browser","--port",str(port)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=APP)
+pr=subprocess.Popen([sys.executable, APP+"/nt_app.py","--no-browser","--port",str(port),"--allow-shared-radios"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=APP)
 from playwright.sync_api import sync_playwright
 errs=[]
 try:

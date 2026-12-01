@@ -171,6 +171,10 @@ echo STEP 5 - Start, Stop and Uninstall files, and the Desktop shortcut
 > "%DEST%\Start_RFI_Trail.bat" echo @echo off
 >> "%DEST%\Start_RFI_Trail.bat" echo cd /d "%%~dp0"
 >> "%DEST%\Start_RFI_Trail.bat" echo start "" "venv\Scripts\pythonw.exe" "app\nt_app.py"
+> "%DEST%\Start_RFI_Trail_Testing.bat" echo @echo off
+>> "%DEST%\Start_RFI_Trail_Testing.bat" echo rem For testing only: lets several slots use the same dongle (the normal start does not).
+>> "%DEST%\Start_RFI_Trail_Testing.bat" echo cd /d "%%~dp0"
+>> "%DEST%\Start_RFI_Trail_Testing.bat" echo start "" "venv\Scripts\pythonw.exe" "app\nt_app.py" --allow-shared-radios
 > "%DEST%\Stop_RFI_Trail.bat" echo @echo off
 >> "%DEST%\Stop_RFI_Trail.bat" echo cd /d "%%~dp0"
 >> "%DEST%\Stop_RFI_Trail.bat" echo "venv\Scripts\python.exe" "app\nt_app.py" --stop

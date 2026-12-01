@@ -204,12 +204,24 @@ class SdrplaySource:
         return self._buf.copy()
 
     def close(self):
-        try:
-            self.dev.deactivateStream(self.stream)
-            self.dev.closeStream(self.stream)
-        except Exception:
-            pass
-        self.dev = None
+        # 2.0.0n: close in small steps, each on its own, with a short pause between them. On Windows the RTL-SDR driver stops its
+        # reading thread in the background; letting go of the dongle while that is still finishing made the whole program crash
+        # ("access violation" in SoapySDR unmake) when a live view was stopped.
+        dev, st = self.dev, self.stream
+        self.stream = None
+        if dev is None:
+            return
+        for step in ("deactivate", "close"):
+            try:
+                if st is not None:
+                    if step == "deactivate":
+                        dev.deactivateStream(st)
+                    else:
+                        dev.closeStream(st)
+            except Exception:
+                pass
+            time.sleep(0.2)
+        self.dev = None                              # the dongle itself stays open in nt_common.rtl_device (see there)
 
 
 class RtlSource(SdrplaySource):
@@ -234,9 +246,10 @@ class RtlSource(SdrplaySource):
         unique = bool(pick["serial"]) and sum(1 for d in devs if d["serial"] == pick["serial"]) == 1
         args = {"driver": "rtlsdr", "serial": pick["serial"]} if unique else {"driver": "rtlsdr", "rtl": str(pick["pos"])}
         self.name = "RTL-SDR %d (%s)" % (k + 1, pick["serial"] or pick["label"])
-        self.dev = SoapySDR.Device(args)
+        self.dev = C.rtl_device(SoapySDR, args)           # opened once and kept (a dongle handle that is let go crashes the program on Windows)
         self.stream = None
-        self._direct = None
+        self._st = C.rtl_state(self.dev)                  # what the dongle was last set to: a dongle that is already set is not set again (2.0.0q)
+        self._direct = self._st.get("direct")
         self.rate = rtl_rate(rate)
         self.center = float(center)
         self._buf = np.zeros(1, np.complex64)
@@ -248,11 +261,14 @@ class RtlSource(SdrplaySource):
         self.dev.activateStream(self.stream)
 
     def _apply_rate(self, rate):
+        if self._st.get("rate") == int(rate):          # the dongle already runs at this speed: setting it again crashed the program on Windows
+            return
         self.dev.setSampleRate(self.RX, 0, float(rate))
         try:
             self.dev.setBandwidth(self.RX, 0, float(rate) * 0.9)
         except Exception:
             pass
+        self._st["rate"] = int(rate)
 
     def _tune(self):
         want = 2 if self.center < self.DIRECT_BELOW_HZ else 0
@@ -262,7 +278,10 @@ class RtlSource(SdrplaySource):
             except Exception:
                 pass
             self._direct = want
-        self.dev.setFrequency(self.RX, 0, self.center)
+            self._st["direct"] = want
+        if self._st.get("freq") != self.center:
+            self.dev.setFrequency(self.RX, 0, self.center)
+            self._st["freq"] = self.center
 
     def set_center(self, hz):
         self.center = float(hz)
@@ -406,6 +425,51 @@ class _Reader:
         self.th.join(timeout=6.0)
 
 
+# ----------------------------------------------------------------------------
+# Dongle gain helpers (2.0.0t): watch the raw level, the program's own Auto gain, and the Find best gain sweep
+# ----------------------------------------------------------------------------
+GAIN_MAX = 49
+SWEEP_GAINS = (0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 49)
+
+
+def raw_level(x):
+    """(peak, clipped) of a block of raw samples: the largest swing (1.0 = the dongle's full scale) and the share of samples at the very top."""
+    re, im = np.abs(x.real), np.abs(x.imag)
+    return float(max(re.max(), im.max())), float(((re >= 0.98) | (im >= 0.98)).mean())
+
+
+def auto_gain_step(peak, g, clip=0.0):
+    """The program's Auto gain: back off fast when the dongle overloads, a little when it is close, creep up when the signal is small."""
+    if peak >= 0.95 or clip >= 0.0005:
+        return max(0.0, g - 4.0)
+    if peak >= 0.80:
+        return max(0.0, g - 1.0)
+    if peak < 0.25:
+        return min(float(GAIN_MAX), g + 1.0)
+    return g
+
+
+def gain_advice(peak, clip, gain):
+    """One plain sentence about the gain, from the raw level. Returns (state, text): state is 'bad', 'warn', 'ok' or 'low'."""
+    if peak >= 0.95 or clip >= 0.0005:
+        return "bad", "Overload: the dongle is being driven too hard, which makes distortion and ghost signals. Lower the gain, or press Find best gain."
+    if peak >= 0.80:
+        return "warn", "Close to overload. A strong signal could distort. Lower the gain a little if it sounds harsh."
+    if peak < 0.12 and gain < GAIN_MAX:
+        return "low", "Signals are small. Raise the gain a little, or press Find best gain."
+    return "ok", "Gain looks good."
+
+
+DIRECT_TEXT = ("HF direct sampling: on this band the dongle bypasses its tuner, so the gain slider has no effect here (the dongle has no gain control for "
+               "HF). For weak HF signals use an antenna preamplifier or an upconverter.")
+
+
+def best_gain(table):
+    """table: (gain, peak, clip) for each gain tried. The highest gain that does not overload (peak under 60%, no clipping); 0 if none."""
+    good = [g for g, pk, cl in table if pk < 0.60 and cl < 0.0002]
+    return int(max(good)) if good else 0
+
+
 class Receiver:
     """Turns a block of radio samples into audio. Keeps its filter memory between blocks."""
 
@@ -420,9 +484,8 @@ class Receiver:
         self.wfm_tail = None        # wide FM: audio filter memory
         self.wfm_prev = np.complex64(0)
         self.dc = 0.0
-        self.agc_gain = 1.0
-        self.lvl = 1e-4
-        self.hang = 0.0
+        from hl2_audio import Leveller
+        self.lev = Leveller(AUDIO_RATE, 1.2e-5)       # the sound's AGC (shared with the ANAN / Hermes sound, 2.0.0m)
         self.smeter = -120.0
 
     def set_rate(self, rate):
@@ -532,26 +595,10 @@ class Receiver:
         L = a.size
         # 5) squelch, then automatic audio level (AGC)
         if squelch_db > -119 and self.smeter < squelch_db:
-            self.agc_gain = max(self.agc_gain * 0.9, 1.0)
             return np.zeros(L, np.int16), p
-        pk = float(np.max(np.abs(a))) + 1e-9
-        dt = L / float(AUDIO_RATE)                  # fast attack, a short hang, then a smooth recovery (about 0.6 s for 20 dB)
-        tune = C.audio_tune()
-        step = 10.0 ** (tune["agc_strength_db"] / 20.0) if tune["agc_strength_db"] > 0.0 else 1.41   # most one burst may turn it down (setting)
-        rel_s = 0.09 / max(0.1, tune["agc_recovery"])                                                # recovery speed (setting)
-        if pk >= self.lvl * 0.5:
-            self.lvl = pk if self.lvl < 2e-3 else max(self.lvl, min(pk, self.lvl * step))     # a burst cannot turn the volume down by more than ~3 dB per step
-            self.hang = 0.02
-        elif self.hang > 0.0:
-            self.hang -= dt
-        else:
-            self.lvl = max(pk, self.lvl * (0.1 ** (dt / rel_s)))
-        self.lvl = max(self.lvl, 1e-6)
-        target = 0.35 / max(self.lvl, 1e-6)
-        g1 = min(target, 3e4)
-        ramp = np.linspace(self.agc_gain, g1, L, dtype=np.float32)
-        self.agc_gain = g1
-        out = np.tanh(a * ramp * 0.9) / 0.9 * 0.85       # soft limiter: a loud burst is rounded off, not clipped
+        tune = C.audio_tune()      # fast attack (the sound is delayed 2 ms so the gain is ready), a hold, then a slow recovery
+        y = self.lev.apply(a, "medium", tune["agc_recovery"], tune["agc_strength_db"], 0.35)
+        out = np.tanh(y * 0.9) / 0.9 * 0.85       # soft limiter: a loud burst is rounded off, not clipped
         return (out * 32000).astype(np.int16), p
 
 
@@ -706,6 +753,9 @@ class Panadapter:
         self.last_poll = time.time()
         self.name = ""
         self._pending = set()
+        self._auto_g = None                # the gain the program's Auto has chosen (a dongle only)
+        self._find = None                  # a Find best gain request waiting for the worker
+        self.adv = {}
 
     # ---- control from the web server
     def start(self, params, practice):
@@ -722,7 +772,7 @@ class Panadapter:
         else:
             try:
                 if p["radio"] != "sdrplay":
-                    src = RtlSource(p["center"], p["rate"], radio=p["radio"], gain_db=p["gain_db"], auto_gain=p["auto_gain"])
+                    src = RtlSource(p["center"], p["rate"], radio=p["radio"], gain_db=p["gain_db"], auto_gain=False)        # Auto is done by the program (see auto_gain_step)
                 else:
                     src = SdrplaySource(p["center"], p["rate"], auto_gain=p["auto_gain"],
                                         if_gain=p["if_gain"], rf_state=p["rf_state"])
@@ -820,6 +870,57 @@ class Panadapter:
         chunks = chunks[-15:]                   # never send more than 0.6 s (stay close to live)
         return b"".join(chunks), last
 
+    # ---- Find best gain (2.0.0t)
+    def find_gain(self, timeout=30.0):
+        """Tries the dongle's gain from low to high, looks at the raw level at each, and sets the highest gain that does not overload.
+        Returns {"gain", "table": [[gain, peak %, clipped %], ...], "text"}. Takes a few seconds; the picture pauses meanwhile."""
+        if not self.running or not isinstance(self.src, RtlSource):
+            raise ValueError("Start the live view of this dongle first (give its slot a frequency), then press Find best gain.")
+        if getattr(self.src, "_direct", 0) == 2:
+            raise ValueError("This band (below 24 MHz) is heard by direct sampling, which bypasses the dongle's tuner, so the gain has no effect and there is "
+                             "nothing to find. For weak HF signals use an antenna preamplifier or an upconverter.")
+        ev = threading.Event()
+        req = {"ev": ev, "res": None, "err": ""}
+        self._find = req
+        if not ev.wait(timeout):
+            self._find = None
+            raise ValueError("The live view did not answer in time. Try again.")
+        if req["err"]:
+            raise ValueError(req["err"])
+        return req["res"]
+
+    def _do_find(self, rd, src):
+        req, table = self._find, []
+        try:
+            for g in SWEEP_GAINS:
+                rd.change(lambda g=g: src.set_gain(auto_gain=False, gain_db=float(g)))
+                for _ in range(2):
+                    rd.get()
+                pk = cl = 0.0
+                for _ in range(4):
+                    a, b = raw_level(rd.get())
+                    pk, cl = max(pk, a), max(cl, b)
+                table.append((g, pk, cl))
+            best = best_gain(table)
+            with self.lock:
+                self.params["gain_db"], self.params["auto_gain"] = float(best), False
+            self._auto_g = None
+            rd.change(lambda: src.set_gain(auto_gain=False, gain_db=float(best)))
+            pk_best = next((pk for g, pk, cl in table if g == best), 0.0)
+            txt = ("Best gain: %d dB. At this gain the strongest signal reaches %.0f%% of the dongle's full scale, so there is room to spare. "
+                   "Above it the dongle would start to overload." % (best, 100 * pk_best))
+            if table and table[-1][1] < 0.60 and best == GAIN_MAX:
+                txt = "No strong signals here, so even the highest gain (%d dB) is safe. Gain set to %d dB." % (GAIN_MAX, best)
+            if best == 0 and not any(pk < 0.60 for g, pk, cl in table):
+                txt = "The dongle overloads even at the lowest gain: a very strong signal is nearby. The gain is set to 0 dB."
+            req["res"] = {"gain": best, "table": [[g, round(100 * pk), round(100 * cl, 2)] for g, pk, cl in table], "text": txt}
+            L.info("live view [%s]: Find best gain chose %d dB" % (self.params.get("radio", "?"), best))
+        except Exception as e:
+            req["err"] = "Find best gain failed: %s" % e
+        finally:
+            self._find = None
+            req["ev"].set()
+
     # ---- the worker
     def _loop(self):
         src = self.src
@@ -835,6 +936,9 @@ class Panadapter:
         awin = np.hanning(AUDIO_NFFT).astype(np.float32)
         abuf = np.zeros(AUDIO_NFFT, np.float32)
         rd = _Reader(src, nblock)
+        soft = isinstance(src, RtlSource)                 # a dongle: the program watches the raw level, and does the Auto gain itself
+        lvwin, since = [], 0
+        self._auto_g = float(self.params.get("gain_db", 30.0)) if (soft and self.params.get("auto_gain")) else None
         try:
             while self.running:
                 if time.time() - self.last_poll > IDLE_STOP_S:
@@ -853,8 +957,22 @@ class Panadapter:
                 if "center" in pend:
                     rd.change(src.set_center, p["center"])
                     discard = 3
+                if self._find is not None:
+                    self._do_find(rd, src)
+                    discard = 3
+                    continue
                 if pend & {"auto_gain", "if_gain", "rf_state", "gain_db"}:
-                    rd.change(lambda: src.set_gain(auto_gain=p["auto_gain"], if_gain=p["if_gain"], rf_state=p["rf_state"], gain_db=p["gain_db"]))
+                    if soft:
+                        if p["auto_gain"]:
+                            if self._auto_g is None or "auto_gain" in pend:
+                                self._auto_g = float(p["gain_db"])          # Auto starts from where the slider is
+                            g0 = self._auto_g
+                        else:
+                            self._auto_g, g0 = None, float(p["gain_db"])
+                        rd.change(lambda: src.set_gain(auto_gain=False, gain_db=g0))
+                        lvwin, since, discard = [], 0, 2
+                    else:
+                        rd.change(lambda: src.set_gain(auto_gain=p["auto_gain"], if_gain=p["if_gain"], rf_state=p["rf_state"], gain_db=p["gain_db"]))
                 _t1 = time.time()
                 x = rd.get()
                 _t2 = time.time()
@@ -862,6 +980,28 @@ class Panadapter:
                 if discard > 0:
                     discard -= 1
                     continue
+                if soft and getattr(src, "_direct", 0) == 2:
+                    _pk, _cl = raw_level(x)                      # HF: the tuner is bypassed, so gain does nothing: do not chase it
+                    _g = self._auto_g if self._auto_g is not None else float(p.get("gain_db", 0))
+                    self.adv = {"gain": round(_g, 1), "auto": False, "peak": round(_pk, 2), "clip": round(_cl, 4), "state": "info", "text": DIRECT_TEXT, "direct": True}
+                    stat["gain"] = _g
+                elif soft:
+                    _pk, _cl = raw_level(x)
+                    lvwin.append((_pk, _cl))
+                    lvwin = lvwin[-12:]
+                    since += 1
+                    _wpk, _wcl = max(a for a, b in lvwin), max(b for a, b in lvwin)
+                    if self._auto_g is not None and since >= 12 and len(lvwin) >= 12:
+                        ng = auto_gain_step(_wpk, self._auto_g, _wcl)
+                        since = 0
+                        if ng != self._auto_g:
+                            self._auto_g = ng
+                            rd.change(lambda: src.set_gain(auto_gain=False, gain_db=ng))
+                            lvwin, discard = [], 2
+                    _g = self._auto_g if self._auto_g is not None else float(p.get("gain_db", 0))
+                    _st, _tx = gain_advice(_wpk, _wcl, _g)
+                    self.adv = {"gain": round(_g, 1), "auto": self._auto_g is not None, "peak": round(_wpk, 2), "clip": round(_wcl, 4), "state": _st, "text": _tx}
+                    stat["gain"] = _g
                 # ---- spectrum
                 nseg = x.size // FFT_N
                 step = max(1, nseg // 12)
@@ -885,7 +1025,9 @@ class Panadapter:
                 stat["pk"] = float(np.argmax(aspec[2:]) + 2) * AUDIO_RATE / float(AUDIO_NFFT)     # strongest tone in the sound, for the log
                 stat["pkshare"] = float(aspec[2:].max() / (aspec[2:].sum() + 1e-20))
                 stat["mode"], stat["off"], stat["sm"] = p["mode"], off, rx.smeter
-                stat["sq"], stat["gain"], stat["ag"] = p["squelch"], p.get("gain_db", 0), p.get("auto_gain", False)
+                stat["sq"], stat["ag"] = p["squelch"], p.get("auto_gain", False)
+                if not soft:
+                    stat["gain"] = p.get("gain_db", 0)
                 with self.lock:
                     self.seq += 1
                     self.aseq += 1
@@ -899,6 +1041,8 @@ class Panadapter:
                         "smeter": round(float(rx.smeter), 1),
                         "audio_rate": AUDIO_RATE,
                     }
+                    if soft:
+                        self.frame["adv"] = dict(self.adv)
                     self.audio.append((self.aseq, audio.tobytes()))
                 if REC.owner is self:
                     REC.feed(audio)

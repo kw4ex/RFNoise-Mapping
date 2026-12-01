@@ -1499,8 +1499,11 @@ class Handler(BaseHTTPRequestHandler):
             MUTE_ALL[0] = bool((b or {}).get("mute"))
             return {"ok": True, "mute": MUTE_ALL[0]}
         if path == "/api/config":
+            moved = []
+            if isinstance(b.get("channels"), list):
+                b = dict(b); b["channels"], moved = one_slot_per_dongle(b["channels"])
             APP.update_cfg(b)
-            return {"ok": True}
+            return {"ok": True, "moved": moved}
         if path == "/api/cat/test":                  # the Test button for one CAT radio
             from radios import cat_engine
             if APP.running() or APP.starting:
@@ -1695,6 +1698,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/slices/stop":
             SLICES.stop()
             return {"ok": True}
+        if path == "/api/pan/findgain":              # Find best gain (a dongle): a few seconds
+            if APP.running() or APP.starting:
+                raise ValueError("Stop logging first. The radio can only do one job at a time.")
+            return dict({"ok": True}, **pan_for(b.get("radio")).find_gain())
         if path == "/api/pan/stop":
             if b.get("all"):
                 pan_stop_all()
@@ -1941,7 +1948,7 @@ class Handler(BaseHTTPRequestHandler):
 
         phone = safe("phone address", lambda: f"http://{__import__('nt_logger').lan_ip()}:{APP.port}/phone?t={APP.cfg['token']}", "")
         return {"version": C.VERSION, "platform": "mac" if C.IS_MAC else "windows" if C.IS_WIN else "linux",
-                "data_dir": APP.data, "cfg": {k: v for k, v in APP.cfg.items() if k != "token"},
+                "data_dir": APP.data, "allow_shared_radios": ALLOW_SHARED, "cfg": {k: v for k, v in APP.cfg.items() if k != "token"},
                 "ports": safe("USB ports", check_setup.list_serial_ports, []),
                 "phone_url": phone if APP.cfg.get("phone_access") else "",
                 "phone_restart": bool(APP.cfg.get("phone_access")) and not getattr(APP, "bound_all", False),
@@ -2019,12 +2026,40 @@ def _install_exit_notes():
     atexit.register(lambda: L.info("the program has closed"))
 
 
+# 2.0.0q: one slot per dongle. A dongle (or the SDRplay) can only run one live view, and starting a second one on the same dongle crashed the
+# program on Windows. So a radio chosen in one slot cannot be chosen in another. "Start_RFI_Trail_Testing.bat" (or --allow-shared-radios)
+# removes the rule, for testing.
+ALLOW_SHARED = os.environ.get("RFI_TRAIL_SHARED_RADIOS", "") == "1"
+
+
+def one_slot_per_dongle(channels):
+    """Returns (channels, moved): a dongle named by more than one slot stays with the first slot; the others become 'auto'."""
+    if ALLOW_SHARED or not isinstance(channels, list):
+        return channels, []
+    seen, moved, out = {}, [], []
+    for k, ch in enumerate(channels):
+        r = str((ch or {}).get("radio") or "")
+        if r in C.RTL_IDS and isinstance(ch, dict):
+            if r in seen:
+                ch = dict(ch, radio="auto")
+                moved.append((k + 1, r, seen[r] + 1))
+                L.warn("slot %d was set to %s, which slot %d already uses; moved to auto (one slot per dongle)" % (k + 1, r, seen[r] + 1))
+            else:
+                seen[r] = k
+        out.append(ch)
+    return out, moved
+
+
 def main():
+    global ALLOW_SHARED
     ap = argparse.ArgumentParser(description="RFI Trail control panel")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--no-browser", action="store_true")
     ap.add_argument("--stop", action="store_true", help="close a running RFI Trail and exit")
+    ap.add_argument("--allow-shared-radios", action="store_true", help="testing: let several slots use the same dongle")
     args = ap.parse_args()
+    if args.allow_shared_radios:
+        ALLOW_SHARED = True
 
     if args.stop:                         # used by Stop_RFI_Trail.bat and the uninstaller
         found = False

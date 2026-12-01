@@ -23,7 +23,7 @@ exit /b 0
 rmdir /s /q "%D%\app" 2>nul
 rmdir /s /q "%D%\app_previous" 2>nul
 rmdir /s /q "%D%\venv" 2>nul
-del /q "%D%\Start_RFI_Trail.bat" "%D%\Stop_RFI_Trail.bat" "%D%\rfitrail_install.flag" 2>nul
+del /q "%D%\Start_RFI_Trail.bat" "%D%\Start_RFI_Trail_Testing.bat" "%D%\Stop_RFI_Trail.bat" "%D%\rfitrail_install.flag" 2>nul
 del /q "%USERPROFILE%\Desktop\RFI Trail.lnk" 2>nul
 echo The program is removed. Your data is still in %D%
 pause

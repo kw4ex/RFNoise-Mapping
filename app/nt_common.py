@@ -10,7 +10,7 @@ import re
 import sys
 
 APP_NAME = "RFI Trail"
-VERSION = "2.0.0l"
+VERSION = "2.0.0u"
 IS_MAC = sys.platform == "darwin"
 IS_WIN = sys.platform.startswith("win")
 
@@ -404,3 +404,36 @@ def soapy_driver_state(module_word, pretty):
                            "the SDRplay API from sdrplay.com first)." % pretty)
     return "ok", ""
 
+_RTL_DEVICES = {}
+
+
+def rtl_device(SoapySDR, args):
+    """Open an RTL-SDR dongle ONCE and keep it open for the life of the program (2.0.0u).
+    On Windows the dongle driver crashes the whole program ("access violation") when its device handle is let go, which happened every time a
+    live view was stopped or restarted (for example when a slot's radio was changed). So the handle is never let go: every later
+    live view or logger run reuses it. The dongle stays held until RFI Trail is closed (close it before using the dongle in another program)."""
+    key = tuple(sorted((str(k), str(v)) for k, v in dict(args).items()))
+    d = _RTL_DEVICES.get(key)
+    if d is None:
+        d = SoapySDR.Device(dict(args))
+        _RTL_DEVICES[key] = d
+    return d
+
+
+def rtl_held():
+    """The dongles this program holds open (see rtl_device): a dongle that is open no longer shows up when Windows is asked which dongles
+    are there, so the list of dongles must add these back. Returns dicts: serial, label, pos."""
+    out = []
+    for key in _RTL_DEVICES:
+        d = dict(key)
+        out.append({"serial": d.get("serial", ""), "label": "RTL-SDR (held open by RFI Trail)", "pos": int(d.get("rtl", 0) or 0)})
+    return out
+
+
+_RTL_STATE = {}
+
+
+def rtl_state(dev):
+    """What a dongle was last set to (rate, direct sampling, frequency), kept with its handle, so a live view that starts again does not
+    set again what is already set (setting the sample rate of a dongle that was opened before crashed the program on Windows)."""
+    return _RTL_STATE.setdefault(id(dev), {})

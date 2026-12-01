@@ -56,8 +56,8 @@ th{background:#f0f3f7}
 <h2 id="install">2. Download and install</h2>
 <p>RFI Trail comes as <b>one download for each kind of computer</b>. Each one is a zip file with a short <span class="k">START_HERE.txt</span> inside. No account is needed, and nothing is sent anywhere.</p>
 <ul>
- <li><b>Mac:</b> <span class="k">RFI_Trail_Mac_v2.0.0l.zip</span> (the folder of the same name is the unzipped copy)</li>
- <li><b>Windows 10 / 11:</b> <span class="k">RFI_Trail_Windows_v2.0.0l.zip</span></li>
+ <li><b>Mac:</b> <span class="k">RFI_Trail_Mac_v2.0.0u.zip</span> (the folder of the same name is the unzipped copy)</li>
+ <li><b>Windows 10 / 11:</b> <span class="k">RFI_Trail_Windows_v2.0.0u.zip</span></li>
 </ul>
 <div class="box tip">The installer works as an <b>update</b> too: run the newer package's installer and it replaces the program and keeps your drives, maps, recordings and settings.</div>
 
@@ -272,7 +272,7 @@ th{background:#f0f3f7}
 
 <h3>Two slots on one tuner</h3>
 <ol>
- <li>An SDRplay or an RTL dongle can listen to only one frequency at a time. If two slots use the same one, <b>click the slot you want</b> and the radio switches to it.</li>
+ <li>An SDRplay or an RTL dongle can listen to only one frequency at a time. <b>In this version a dongle can be given to one slot only:</b> in the other slots' Radio menus it is greyed out and shows &ldquo;in use by slot N&rdquo;. (For testing, <b>Start_RFI_Trail_Testing.bat</b> on Windows lifts this rule.)</li>
  <li>The switch takes 2&ndash;3 seconds. Do not click back and forth quickly: the picture restarts each time.</li>
  <li>The slot you left keeps its settings and shows its last picture, marked <b>paused</b>.</li>
  <li>Slots on different radios never affect each other. Hermes, ANAN and Flex slots do not take turns at all.</li>
@@ -363,6 +363,7 @@ Only <b>one program</b> can use the radio at a time: close Thetis or SDR Console
  <li>In the program, open <b>Hardware setup</b> and press <span class="btn">Scan for radios</span>: a dongle it finds is <b>ticked for you</b> and offered in every slot's Radio chooser (you can also tick <b>RTL-SDR dongles</b> by hand and press <span class="btn">Find my dongles</span>). It lists the dongles it sees as <b>RTL-SDR 1</b>, <b>2</b>, &hellip; in order of their serial numbers.</li>
  <li><b>Give each dongle its own serial number (one minute each).</b> New dongles often all carry the same number, so the computer cannot tell them apart and the slots could swap after a replug. With <b>only one dongle plugged in</b>, open a command window (Windows: the <b>bin</b> folder of PothosSDR; Mac: Terminal) and type <b>rtl_eeprom -s 00000001</b>, answer <b>y</b>, unplug and replug. Do the next dongle with <b>00000002</b>, and so on. <b>Find my dongles</b> warns you while two dongles still share a number.</li>
  <li>In any slot's <b>Radio</b> chooser pick <b>RTL-SDR 1</b> to <b>4</b>. The slot shows a live picture of about <b>2&nbsp;MHz</b> around the frequency, with a waterfall, a <b>Zoom</b> control, <b>Band view</b> (centre and width, up to 2&nbsp;MHz), the receive <b>filter</b>, volume and <b>Record</b> for listening, and a <b>Gain</b> slider for that dongle (0&ndash;49&nbsp;dB, start at 30; higher hears weaker signals but overloads sooner). Each dongle has its own gain. If a signal seems weak, check that <b>Squelch</b> is <b>off</b> (it is saved for each slot; a squelch set higher than the signal silences the sound completely). If the picture goes flat when you raise the gain, the dongle is overloaded by strong stations: lower the gain.</li>
+ <li><b>Setting the gain.</b> Open the slot&rsquo;s <b>Gain</b> box. The slider (0&ndash;49&nbsp;dB) is the dongle&rsquo;s tuner gain: higher hears weaker signals but overloads sooner. A line under it follows the signal and tells you how it is going: <b>green</b> good, <b>yellow</b> close to overload (or signals very small), <b>red</b> overload (distortion and ghost signals). <b>Find best gain</b> tries every gain for about 5&nbsp;seconds and sets the highest one that does not overload. <b>Auto</b> lets the program turn the gain down when a strong signal arrives and slowly back up, and shows the gain it chose: use it for listening. <b>When you record a map, use the slider (or Find best gain) and leave it alone,</b> so every reading means the same thing. <b>? Help</b> in the box has suggestions. <i>On HF (below about 24&nbsp;MHz) the dongle has no gain control (direct sampling bypasses its tuner); for weak HF signals use an antenna preamplifier or an upconverter.</i></li>
  <li><b>HF with the V3:</b> below about 24&nbsp;MHz the program switches the dongle into its <b>direct sampling</b> mode by itself (the V3&rsquo;s HF input). HF is weaker than VHF on these dongles; leave the V3&rsquo;s bias tee off unless your antenna needs power.</li>
 </ol>
 <div class="box tip"><b>Good to know.</b> Use a <b>powered USB hub</b> for more than one dongle, keep the hub and its cables away from the antennas (ferrite beads on the cables help), and expect a little radio noise from the hub itself. Dongle slots show a live picture, play sound and record, like the SDRplay. The <b>Best use</b> section above lists the catches. Levels from different dongles are not directly comparable (different gain), so compare a place only with readings from the <b>same slot</b>. With four dongles streaming together, test a short drive at home first.</div>

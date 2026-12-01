@@ -39,6 +39,65 @@ def _lp_taps(n, cut_hz, rate):
     return (h / np.sum(h)).astype(np.complex64)
 
 
+class Leveller:
+    """The sound's automatic volume (AGC), like the one in a radio: it turns the volume DOWN at once when a loud signal arrives
+    (the sound is delayed 2 ms so the gain is ready before the peak), HOLDS it for a moment, then lets it come back UP slowly.
+    (Before 2.0.0m the volume came back up almost at once and went down slowly, and only for loud signals, so a loud station's
+    volume rose and fell by several dB over a second or two.)"""
+    ATT_S = 0.002                                   # attack: how fast the volume goes down for a louder signal
+    TIMES = {"fast": (0.0, 0.05), "medium": (0.10, 0.25), "slow": (0.5, 1.0)}      # (hold seconds, release time constant seconds)
+
+    def __init__(self, rate=AUDIO_RATE, floor=1e-4):
+        self.rate = float(rate)
+        self.floor = float(floor)
+        self.env = self.floor                       # the level the AGC is following
+        self.ref = 0.0                              # a slow average of it (for the "strength" setting)
+        self.hang = 0                               # samples left to hold
+        self.look = max(1, int(round(self.ATT_S * self.rate)))      # 2 ms of delay, so the gain is set before the peak arrives
+        self.tail = np.zeros(self.look, np.float32)
+
+    def apply(self, a, speed="medium", recovery=1.0, strength_db=0.0, target=0.7):
+        """a: float samples. Returns a * target / level, delayed by 2 ms (same length as a)."""
+        x = np.asarray(a, np.float32)
+        n = x.size
+        if n == 0:
+            return x
+        hold_s, tau = self.TIMES.get(speed, self.TIMES["medium"])
+        tau = tau / max(0.1, float(recovery))
+        fs = self.rate
+        att = 1.0 - math.exp(-1.0 / (self.ATT_S * fs))
+        dec = math.exp(-1.0 / (tau * fs))
+        hold = int(hold_s * fs)
+        cap = 10.0 ** (strength_db / 20.0) if strength_db > 0.0 else 0.0     # strength setting: the most one burst may turn the volume down
+        kref = 1.0 / fs
+        env, hang, ref, fl = self.env, self.hang, self.ref, self.floor
+        g = [0.0] * n
+        i = 0
+        for v in np.abs(x).tolist():
+            if cap and ref > 2e-3:
+                lim = ref * cap
+                if v > lim:
+                    v = lim
+            if v > env:
+                env += att * (v - env)
+                hang = hold
+            elif v > 0.7 * env:
+                hang = hold                          # still near the peak: keep holding
+            elif hang > 0:
+                hang -= 1
+            else:
+                env *= dec                           # then come back up slowly
+            if env < fl:
+                env = fl
+            ref += (env - ref) * kref
+            g[i] = target / env
+            i += 1
+        self.env, self.hang, self.ref = env, hang, ref
+        xd = np.concatenate((self.tail, x))
+        self.tail = xd[n:].copy()
+        return xd[:n] * np.asarray(g, np.float32)
+
+
 _LAST_NOTE = {}
 
 
@@ -109,8 +168,7 @@ class _SliceDemod:
         self.tail = np.zeros(0, np.complex64)
         self.phase = 0
         self.car = 0.0 + 0.0j                      # SAM carrier tracker
-        self.peak = 1e-3                           # simple volume leveller
-        self.hang = 0.0                            # seconds left before the volume starts to come back up
+        self.lev = Leveller(AUDIO_RATE, 1e-4)      # the AGC (2.0.0m)
         self.dc = 0.0
         self.prev = 0.0 + 0.0j                     # NFM phase memory
         self.audio = collections.deque(maxlen=30)  # (seq, bytes)
@@ -234,21 +292,8 @@ class _SliceDemod:
         if decay is None:                           # AGC off: fixed gain, true background level (the volume is a setting)
             gain = 10.0 ** (tune["agc_off_db"] / 20.0) if tune["agc_off_db"] != 66.0 else FIXED_GAIN
             return (np.tanh(out * gain) * 0.8 * 32767.0).astype(np.int16)
-        pk = float(np.max(np.abs(out))) if out.size else 0.0
-        hang_s, rel_s, step = AGC_TIME.get(self.agc, AGC_TIME["medium"])
-        rel_s = rel_s / max(0.1, tune["agc_recovery"])                                 # recovery speed setting
-        if tune["agc_strength_db"] > 0.0:
-            step = 10.0 ** (tune["agc_strength_db"] / 20.0)                            # strength setting: the most one burst may turn it down
-        dt = out.size / float(AUDIO_RATE)
-        if pk >= self.peak * 0.5:                   # a loud peak (or the signal is still near the held level): turn down, restart the hang
-            self.peak = pk if self.peak < 2e-3 else max(self.peak, min(pk, self.peak * step))
-            self.hang = hang_s
-        elif self.hang > 0.0:
-            self.hang -= dt
-        else:
-            self.peak = max(self.peak * (0.1 ** (dt / rel_s)), pk)
-        self.peak = max(self.peak, 1e-4)
-        return (np.tanh(out / self.peak * 0.7) * 0.72 * 32767.0).astype(np.int16)      # soft limiter: a burst is rounded off, not clipped
+        y = self.lev.apply(out, self.agc, tune["agc_recovery"], tune["agc_strength_db"], 0.7)
+        return (np.tanh(y) * 0.72 * 32767.0).astype(np.int16)      # soft limiter: a burst is rounded off, not clipped
 
     def get_audio(self, after):
         with self.lock:

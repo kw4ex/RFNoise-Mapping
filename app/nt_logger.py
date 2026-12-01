@@ -666,6 +666,12 @@ def rtl_list():
     out = []
     for k, d in enumerate(devs):
         out.append({"serial": str(d.get("serial", "")), "label": str(d.get("label", "RTL-SDR")), "pos": k})
+    for h in C.rtl_held():                       # a dongle we hold open is not listed any more by the driver: add it back (2.0.0o)
+        if h["serial"]:
+            if not any(o["serial"] == h["serial"] for o in out):
+                out.append(h)
+        elif len(out) < len(C.rtl_held()):
+            out.append(h)
     out.sort(key=lambda d: (d["serial"], d["pos"]))
     if not out:
         return out, "No RTL-SDR dongle found. " + C.why_radio_missing("rtl")
@@ -700,7 +706,7 @@ class RtlSdr(SoapySdr):
         unique = bool(pick["serial"]) and sum(1 for d in devs if d["serial"] == pick["serial"]) == 1
         # a unique serial number keeps the same dongle in the same slot after a replug; shared serials fall back to position
         args = {"driver": "rtlsdr", "serial": pick["serial"]} if unique else {"driver": "rtlsdr", "rtl": str(pick["pos"])}
-        self.dev = SoapySDR.Device(args)
+        self.dev = C.rtl_device(SoapySDR, args)
         self.name = "RTL-SDR %d (%s)" % (self.index + 1, pick["serial"] or pick["label"])
 
     def apply_gain(self, settings):
