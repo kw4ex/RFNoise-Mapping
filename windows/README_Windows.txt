@@ -11,7 +11,7 @@ WHAT IS NEW SINCE 2.0.0a (versions b to k)
   - GPS wording now fits whichever phone app you use (GPS2IP, NMEA Gps...). "Hide unused" hides slots with no radio.
   - Point at anything and press ? for help. The top bar and the Compact and Car views are tidier (no wrapping or overlap).
   - Map pages: the boxes fold up to their title, and the colour bar is a two-handle slider for Min and Max.
-    The full list is in docs/release-notes/v2.0.0k.md.
+    The full list is in docs/release-notes/v2.0.0l.md.
   - RTL-SDR dongles have the full live view (spectrum, waterfall, zoom, sound, squelch, gain). There is no Live button any more:
     every radio that can listen is live all the time, and where two slots share one tuner you touch the slot you want.
     FM broadcast plays in wide FM by itself. The dongle's centre spike no longer fools the meter. No more sound dropouts.
@@ -20,7 +20,7 @@ WHAT IS NEW SINCE 2.0.0a (versions b to k)
     for a small screen (see the user guide). Allow RFI Trail through the Windows firewall when asked.
   - Closing the browser window closes the program (a setting, on by default; never during a drive).
   - A Picture smoothness setting makes the panadapter line smoother (drawing only, readings unchanged).
-  Note: these Windows changes were tested on a Mac only; Windows testing of 2.0.0k is still to do.
+  Note: on a Windows 11 PC an ANAN, a FLEX-6700 and an RTL-SDR V3 have been used; the new installer steps (PothosSDR and Python matching, the Zadig step) have not been run on Windows yet.
 
 WHAT YOU NEED
   - A Windows 10 or 11 computer (a laptop for the car).

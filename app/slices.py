@@ -106,7 +106,7 @@ class SlicePreview:
             fr = [RL.PAN_FRAME["all"][k] for k in sorted(RL.PAN_FRAME["all"])]
         import hl2_audio
         return {"ok": True, "running": self.running, "logging": False, "error": self.error,
-                "radio": self.name, "frames": fr, "health": self.health, "sound": hl2_audio.SND.status(), "warn": dict(self.warn)}
+                "radio": self.name, "frames": fr, "health": self.health, "sound": RL.sound_by_slot((self.cfg or {}).get("channels", []), hl2_audio.SND.status()), "warn": dict(self.warn)}
 
     def _recording(self):
         try:

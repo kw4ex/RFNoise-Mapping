@@ -20,7 +20,7 @@ if not exist "%SRC%\nt_app.py" goto :nosrc
 echo This will:
 echo   1. Ask which folder to use (the usual answer is C:\RadioScripts)
 echo   2. Copy the program into a folder called RFI_Trail inside it
-echo   3. Find Python, or offer to install it (your own account only)
+echo   3. Find the radio library (PothosSDR) and the Python that matches it, or offer to install them (your own account only)
 echo   4. Set up a private Python for the program and add two small helper libraries
 echo      (numpy and pyserial; the internet is needed for this step)
 echo   5. Make Start, Stop and Uninstall files, and a Desktop shortcut
@@ -71,12 +71,56 @@ for %%d in (Drives Maps Exports Backups Settings Recordings Logs) do if not exis
 >"%DEST%\rfitrail_install.flag" echo RFI Trail install folder
 echo Program copied.
 
-rem ---- 3. Python ------------------------------------------------------------------
+rem ---- 3. radio library (PothosSDR) and Python --------------------------------------
 echo.
 echo ------------------------------------------------------------
-echo STEP 3 - Python
-echo I am about to look for Python 3 on this computer.
+echo STEP 3 - the radio library and Python
+echo SDRplay and RTL-SDR radios need the free PothosSDR radio library. It only works with ONE Python version
+echo (now 3.9), so I look for it first and then use the Python that matches it.
+set "NEED="
+for /d %%R in ("%ProgramFiles%\PothosSDR\lib\python3.*") do set "NEED=%%~nxR"
+if defined NEED goto :pothfound
+echo PothosSDR was not found. You only need it for an SDRplay or an RTL-SDR dongle (Hermes Lite 2, ANAN and FlexRadio do not).
+set "POTHGO=n"
+set /p "POTHGO=Do you use an SDRplay or an RTL-SDR dongle, and want me to install PothosSDR now? [y/N] "
+if /i not "%POTHGO%"=="y" goto :pothdone
+echo I am about to install PothosSDR with Windows' own installer tool (winget). It is about 150 MB and needs the internet.
+winget install -e --id Pothosware.PothosSDR --accept-package-agreements --accept-source-agreements >> "%LOG%" 2>&1
+for /d %%R in ("%ProgramFiles%\PothosSDR\lib\python3.*") do set "NEED=%%~nxR"
+if defined NEED goto :pothfound
+echo PothosSDR did not install by itself. You can install it later from https://github.com/pothosware/PothosSDR/wiki
+echo (use the default choices) and then run this installer again. I carry on without it now.
+>>"%LOG%" echo PothosSDR: not installed
+goto :pothdone
+:pothfound
+set "NEEDV=%NEED:python=%"
+echo PothosSDR found. Its radio library needs Python %NEEDV%.
+>>"%LOG%" echo PothosSDR found, needs Python %NEEDV%
+:pothdone
+
+echo I am about to look for Python on this computer.
 set "PY="
+if not defined NEEDV goto :anypy
+py -%NEEDV% -c "import sys; sys.exit(0 if (sys.version_info[:2]==(%NEEDV:.=,%) and sys.maxsize>2**32) else 1)" >nul 2>&1 && set "PY=py -%NEEDV%"
+if defined PY goto :havepy
+set "PYX=%LOCALAPPDATA%\Programs\Python\Python%NEEDV:.=%\python.exe"
+if exist "%PYX%" set PY="%PYX%"
+if defined PY goto :havepy
+echo Python %NEEDV% (64-bit) was not found, and PothosSDR needs exactly that version.
+echo I can install Python %NEEDV% for you with Windows' own installer tool (winget). It needs the internet and no password.
+echo It is installed next to your other Python, which stays as it is.
+set /p "PYGO=Install Python %NEEDV% now? [Y/n] "
+if /i "%PYGO%"=="n" goto :anypy
+winget install -e --id Python.Python.%NEEDV% --scope user --accept-package-agreements --accept-source-agreements >> "%LOG%" 2>&1
+py -%NEEDV% -c "import sys; sys.exit(0 if (sys.version_info[:2]==(%NEEDV:.=,%) and sys.maxsize>2**32) else 1)" >nul 2>&1 && set "PY=py -%NEEDV%"
+if defined PY goto :havepy
+if exist "%PYX%" set PY="%PYX%"
+if defined PY goto :havepy
+echo Python %NEEDV% did not install by itself. Install it from https://www.python.org/downloads/windows/
+echo (the 64-bit installer for Python %NEEDV%), then run this installer again.
+echo I carry on now with another Python, so the program works, but SDRplay and RTL-SDR radios will say "not found".
+>>"%LOG%" echo Python %NEEDV% not available - carrying on with another Python
+:anypy
 py -3 -c "import sys; sys.exit(0 if sys.version_info[:2]>=(3,8) else 1)" >nul 2>&1 && set "PY=py -3"
 if not defined PY python -c "import sys; sys.exit(0 if sys.version_info[:2]>=(3,8) else 1)" >nul 2>&1 && set "PY=python"
 if defined PY goto :havepy
@@ -98,6 +142,21 @@ echo.
 echo ------------------------------------------------------------
 echo STEP 4 - the program's private Python
 echo I am about to create it in %DEST%\venv and download numpy and pyserial. This takes a minute or two.
+if not exist "%DEST%\venv\Scripts\python.exe" goto :makevenv
+set "PYVER="
+set "VVER="
+%PY% -c "import sys; print(str(sys.version_info[0])+'.'+str(sys.version_info[1]))" > "%TEMP%\rfit_pyver.txt" 2>nul
+"%DEST%\venv\Scripts\python.exe" -c "import sys; print(str(sys.version_info[0])+'.'+str(sys.version_info[1]))" > "%TEMP%\rfit_vver.txt" 2>nul
+set /p PYVER=<"%TEMP%\rfit_pyver.txt"
+set /p VVER=<"%TEMP%\rfit_vver.txt"
+>>"%LOG%" echo Chosen Python %PYVER%, private Python %VVER%
+if "%PYVER%"=="" goto :makevenv
+if "%VVER%"=="%PYVER%" goto :makevenv
+echo The program's private Python is version %VVER%, but this install needs %PYVER%. I am making it again with %PYVER%.
+echo (The old one is kept as venv_previous; your drives, maps and settings are not touched.)
+if exist "%DEST%\venv_previous" rmdir /s /q "%DEST%\venv_previous"
+move "%DEST%\venv" "%DEST%\venv_previous" >> "%LOG%" 2>&1
+:makevenv
 if not exist "%DEST%\venv\Scripts\python.exe" %PY% -m venv "%DEST%\venv" >> "%LOG%" 2>&1
 if not exist "%DEST%\venv\Scripts\python.exe" goto :venvfail
 "%DEST%\venv\Scripts\python.exe" -m pip install --upgrade pip numpy pyserial >> "%LOG%" 2>&1
@@ -160,6 +219,75 @@ if /i "%MV%"=="n" goto :nodata
 for %%D in (Drives Maps Exports Recordings Settings Backups) do if exist "%BASE%\NoiseTrail\%%D" robocopy "%BASE%\NoiseTrail\%%D" "%DEST%\%%D" /E /NFL /NDL /NJH /NJS /NP >nul
 echo Copied your data. You can remove the old Noise Trail with its own Uninstall file when you like.
 :nodata
+
+rem ---- 6d. RTL-SDR dongle driver (Zadig) -----------------------------------------------
+echo.
+echo ------------------------------------------------------------
+echo STEP - driver for an RTL-SDR dongle (skip this if you do not have one)
+echo.
+echo A new RTL-SDR dongle comes with a driver that RFI Trail cannot use.
+echo A free helper program called Zadig swaps it for the right one. It takes about two minutes.
+echo.
+echo SKIP this if: you have no RTL-SDR dongle, or RFI Trail's "Scan for radios" already finds it.
+echo.
+set "ZG=n"
+set /p "ZG=Do you want to do the dongle driver step now? Type Y and press Enter, or just press Enter to skip: "
+if /i not "%ZG%"=="y" goto :zgdone
+echo.
+echo FIRST: plug the RTL-SDR dongle into a USB port on the computer itself.
+echo Close any other radio program (SDR#, SDR++) that might be using it.
+echo.
+set "ZGEXE="
+if exist "%ProgramFiles%\PothosSDR\bin\zadig.exe" set "ZGEXE=%ProgramFiles%\PothosSDR\bin\zadig.exe"
+if defined ZGEXE goto :zgrun
+echo Zadig is not on this computer yet. I am about to open its web page in your browser.
+echo   a. On that page, click the big Download button near the top (Zadig 2.x).
+echo   b. When it has downloaded, open it (double-click it in your Downloads folder).
+echo   c. Come back to THIS window and press any key when Zadig is open on your screen.
+start "" "https://zadig.akeo.ie/"
+pause
+goto :zgsteps
+:zgrun
+echo I am about to open Zadig. Windows will ask "Do you want to allow this app to make changes?". Click Yes.
+start "" "%ZGEXE%"
+:zgsteps
+echo.
+echo NOW DO THESE STEPS IN THE ZADIG WINDOW. Do them one at a time, in this order:
+echo.
+echo   Step 1.  At the top of the Zadig window, click the word  Options  .
+echo   Step 2.  In the menu that drops down, click  List All Devices  . A tick appears beside it.
+echo   Step 3.  Click the long drop-down box in the middle of the window (it may say a device name).
+echo   Step 4.  In the list, click the line that says  Bulk-In, Interface (Interface 0)  .
+echo            Pick the one that says Interface 0, NOT Interface 1.
+echo            Under the box you should now see  USB ID  0BDA  2838  .
+echo            If you cannot find that line, the dongle is not plugged in: plug it in and try Step 3 again.
+echo   Step 5.  Look at the two boxes either side of the green arrow. The right-hand box must say  WinUSB  .
+echo            If it does not, click the little up or down arrows beside it until it says WinUSB.
+echo   Step 6.  Click the big button underneath. It says  Replace Driver  (or  Install Driver  ).
+echo   Step 7.  Wait. It can take a minute and the window may look frozen. That is normal.
+echo            When it finishes a message says that the driver was installed successfully. Click Close.
+echo   Step 8.  Close Zadig. Unplug the dongle, wait five seconds, and plug it back in.
+echo   Step 9.  Start RFI Trail, open Hardware setup, and press Scan for radios.
+echo            Your dongle should now appear with a tick and its name.
+echo.
+echo If Zadig says it failed, or the dongle still shows Not found, press Scan for radios anyway:
+echo RFI Trail will tell you in plain words what it sees. Or send me the install log.
+echo.
+pause
+:zgdone
+echo I am about to open Zadig. Windows will ask permission: answer Yes. Then, with the dongle plugged in:
+echo   1. In Zadig's menu choose Options, then List All Devices.
+echo   2. In the drop-down pick "Bulk-In, Interface (Interface 0)" (USB ID 0BDA 2838). NOT Interface 1.
+echo   3. Make sure the box to the right of the green arrow says WinUSB.
+echo   4. Press Replace Driver (or Install Driver) and wait until it says it worked.
+echo   5. Unplug the dongle, plug it back in, then start RFI Trail and press Scan for radios.
+set "ZGEXE="
+if exist "%ProgramFiles%\PothosSDR\bin\zadig.exe" set "ZGEXE=%ProgramFiles%\PothosSDR\bin\zadig.exe"
+if defined ZGEXE (start "" "%ZGEXE%") else (start "" "https://zadig.akeo.ie/")
+if not defined ZGEXE echo Your web browser is opening the Zadig page. Download it (the button near the top), run it, then follow the steps above.
+echo.
+pause
+:zgdone
 
 rem ---- 7. keep a copy of this download ------------------------------------------------
 echo.

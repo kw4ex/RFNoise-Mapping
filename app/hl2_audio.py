@@ -39,6 +39,22 @@ def _lp_taps(n, cut_hz, rate):
     return (h / np.sum(h)).astype(np.complex64)
 
 
+_LAST_NOTE = {}
+
+
+def _note(key, text, every=60.0):
+    """Write one line to the program log, at most once per `every` seconds per kind (so the log stays readable)."""
+    now = time.time()
+    if now - _LAST_NOTE.get(key, 0.0) < every:
+        return
+    _LAST_NOTE[key] = now
+    try:
+        import nt_log as _L
+        _L.info(text)
+    except Exception:
+        pass
+
+
 class WavRecorder:
     """A plain mono 16-bit WAV file at AUDIO_RATE. The header is kept valid as it grows,
     so even a file from a crash or power loss plays."""
@@ -134,6 +150,7 @@ class _SliceDemod:
         if n > ring.size - 8192:                   # fell behind (busy computer): skip ahead
             self.count = c - ring.size // 2
             n = c - self.count
+            _note("behind", "sound: the computer fell behind reading receiver %d, so some radio samples were skipped (you hear a gap)" % self.rx)
         idx = np.arange(self.count, c) % ring.size
         x = ring[idx].copy()
         self.count = c
@@ -237,6 +254,9 @@ class _SliceDemod:
         with self.lock:
             chunks = [b for s, b in self.audio if s > after]
             last = self.aseq
+            if len(chunks) > 15 and after > 0:
+                _note("late", "sound: the browser fetched the sound too late (%d pieces waiting, only 15 kept), so about %d pieces were lost (you hear a gap). "
+                              "A busy or hidden browser tab can do this." % (len(chunks), len(chunks) - 15))
         return b"".join(chunks[-15:]), last
 
     def close(self):
@@ -327,6 +347,9 @@ class _FlexSound:
         with self.lock:
             chunks = [b for s, b in self.audio if s > after]
             last = self.aseq
+            if len(chunks) > 15 and after > 0:
+                _note("late", "sound: the browser fetched the sound too late (%d pieces waiting, only 15 kept), so about %d pieces were lost (you hear a gap). "
+                              "A busy or hidden browser tab can do this." % (len(chunks), len(chunks) - 15))
         return b"".join(chunks[-15:]), last
 
     def close(self):

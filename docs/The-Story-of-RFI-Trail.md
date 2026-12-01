@@ -296,6 +296,7 @@ Being straight about these is part of the job:
 3. **Comparing two drives** (before and after the utility's repair) on the same map.
 4. **A walk-around mode** for the final handheld stage.
 5. **Noise-blanker and notch filters**, and stereo FM.
+6. **RTL-SDR gain set automatically by band** (a different gain for HF, CB, FM, airband and so on, remembered per band).
 
 Your feedback is the fuel for this list. If you try it, please report what you find on the [Issues](../../issues) page, with the **support file** (Settings, Make a support file) and what happened in your own words.
 

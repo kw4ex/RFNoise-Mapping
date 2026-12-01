@@ -274,7 +274,7 @@ body.compact .slbox:not(.empty) .slbottom{display:flex;flex-wrap:wrap;align-item
 body.compact .slbox:not(.empty) .slbottom .slsnd.nosnd{display:none !important}
 body.compact .slbox:not(.empty) .slbottom .slwid{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 body.compact .slbox:not(.empty) .slbottom .slwid .mut{display:none}
-body.compact .slbox:not(.empty) .slbottom .slsnd>label{display:inline;font-size:12px}      /* 2.0.0k: the Squelch label and its value stay visible in the compact view */
+body.compact .slbox:not(.empty) .slbottom .slsnd>label{display:inline;font-size:12px}      /* 2.0.0l: the Squelch label and its value stay visible in the compact view */
 body.compact .slbox:not(.empty) .slbottom .slSqV{display:inline-block;min-width:4.2ch;font-size:12px}
 body.compact .slbox:not(.empty) .slbottom .slVol{width:54px !important}
 body.compact .slbox:not(.empty) .slbottom .slSq{width:52px !important}
@@ -1312,7 +1312,7 @@ async function findHl2(){
 function hl2GainReset(){ $("hl2g").value=15; gainChanged("hl2"); }
 
 /* ---------- slots: four live panadapters ---------- */
-const PAGE_VER="2.0.0k";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
+const PAGE_VER="2.0.0l";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
 
 /* ----- sound settings (2.0.0a): AGC-off volume, AGC strength, AGC recovery speed ----- */
 let AUDIO_T=null, audioTimer=0;
@@ -1991,7 +1991,7 @@ function radiosFollowSlots(){ const names={hl2:["useHl2","Hermes Lite 2"],anan:[
 function chEdited(){ radiosFollowSlots(); clearTimeout(slTuneTimer); slTuneTimer=setTimeout(slPush,250); }      // the readings table is live too
 
 /* ----- sound: any slot plays when its volume is above 0 and it is not muted ----- */
-const SLS={sound:{},actx:null,ch:{}};
+const SLS={sound:{},actx:null,ch:{},mine:{}};
 function slsCtx(){ if(!SLS.actx){ const AC=window.AudioContext||window.webkitAudioContext; SLS.actx=new AC(); } if(SLS.actx.state==="suspended") SLS.actx.resume(); return SLS.actx; }
 function slsUnlock(){ const c=SLS.actx; if(!c||c.state==="running") return;           // Safari only starts sound inside a click or key press: resume and play a silent blip then
   try{ const r=c.resume(); if(r&&r.catch) r.catch(()=>{}); const b=c.createBuffer(1,1,22050), s=c.createBufferSource(); s.buffer=b; s.connect(c.destination); s.start(0); }catch(e){} }
@@ -2019,10 +2019,11 @@ async function slsSync(){
   try{
     const want={}; for(let i=0;i<4;i++){ const c=slotCh(i); if(c>=0&&SL.byCh[c]&&(slRadioFor(i,SL.byCh[c])==="hl2"||slRadioFor(i,SL.byCh[c])==="anan"||/^cat[1-4]$/.test(slRadioFor(i,SL.byCh[c])))&&slp(i).vol>0&&!slp(i).mute&&!MUTE_ALL&&(!POPSLOT||POPSLOT===i+1)&&!popClaimed(i)) want[c]=i; }
     for(const c in want){ const i=want[c], o=slsChan(+c), st=SLS.sound[c]||{};
-      if(!st.listen&&Date.now()-o.req>2500){ o.req=Date.now(); await api("/api/slices/listen",Object.assign({channel:+c,on:true},slsPrefs(i))); }
+      if(!st.listen&&Date.now()-o.req>2500){ o.req=Date.now(); SLS.mine[c]=true; await api("/api/slices/listen",Object.assign({channel:+c,on:true},slsPrefs(i))); }
       o.on=true; if(!o.timer) slsPoll(+c); slsGainSet(i);
       if(SLS.actx&&SLS.actx.state!=="running"&&Date.now()-(SL.hintT||0)>20000){ SL.hintT=Date.now(); toast("Your browser is holding the sound back. Click anywhere on this page once to turn it on.",9000); } }
-    for(const c in SLS.sound){ if(SLS.sound[c].listen&&!(c in want)){ await api("/api/slices/listen",{channel:+c,on:false}); } }
+    const claimed={}; for(let i=0;i<4;i++){ const c=slotCh(i); if(c>=0&&popClaimed(i)) claimed[c]=true; }      // 2.0.0l: a pop-out window playing a slot owns its sound; the main page must not switch it off (that made the sound cut out every 3 seconds)
+    for(const c in SLS.sound){ if(SLS.sound[c].listen&&!(c in want)&&!claimed[c]&&SLS.mine[c]){ delete SLS.mine[c]; await api("/api/slices/listen",{channel:+c,on:false}); } }
     for(const c in SLS.ch){ if(String(c).indexOf("pan:")===0) continue; if(!(c in want)){ const o=SLS.ch[c]; o.on=false; clearTimeout(o.timer); o.timer=null; } }
   }catch(e){ }
   SL.syncBusy=false; }
@@ -3229,7 +3230,11 @@ async function hwRebuild(){ await guard(async()=>{ const r=await api("/api/hardw
     try{ sessionStorage.setItem("ntRebuild",JSON.stringify(L)); }catch(e){}
     setTimeout(()=>location.reload(),4500); }); }
 try{ const rb=sessionStorage.getItem("ntRebuild"); if(rb){ sessionStorage.removeItem("ntRebuild"); setTimeout(()=>{ try{ toast("Radios set up: "+JSON.parse(rb).join(" "),12000); }catch(e){} },2500); } }catch(e){}
-async function hwScan(){ await guard(async()=>{ HW=await api("/api/hardware/scan",{}); hwRender(); radioStatusShow(); await slRestart(); toast("Scan finished."); }); }
+async function hwScan(){ await guard(async()=>{ HW=await api("/api/hardware/scan",{});
+    let newly=[]; [["sdrplay","useSdr","SDRplay"],["hl2","useHl2","Hermes Lite 2"],["anan","useAnan","ANAN"],["rtl","useRtl","RTL-SDR dongles"]].forEach(t=>{      // the scan ticks a radio it found (2.0.0l): show it, so it appears in the slots' Radio chooser
+      const d=(HW.drivers||[]).find(x=>x.id===t[0]), cb=$(t[1]); if(d&&cb&&d.ticked&&!cb.checked){ cb.checked=true; newly.push(t[2]); } });
+    if(newly.length){ try{ radioChanged(); }catch(e){} }
+    hwRender(); radioStatusShow(); await slRestart(); toast(newly.length?("Scan finished. Found and ticked: "+newly.join(", ")+"."):"Scan finished.",newly.length?7000:undefined); }); }
 function hwRender(){
   if(!HW) return; const lg=!!window.__logging;
   $("hwRadList").innerHTML=HW.drivers.filter(d=>!d.planned).map(d=>{ const sc=d.scan, n=sc?sc.found.length:0;

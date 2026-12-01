@@ -93,6 +93,21 @@ def pos_of_slot(chans, slot):
     return -1
 
 
+def sound_by_slot(chans, status):
+    """The sound engine counts positions in the radio's list (a slot that cannot be used is left out), but the page counts panel
+    slots. Re-key the sound status by slot number so the page sees its own slots playing (2.0.0l: with an unusable slot in the
+    middle, the page never saw its sound and kept switching it off, so it cut out every 3 seconds)."""
+    out = {}
+    for pos, c in enumerate(chans or []):
+        st = (status or {}).get(str(pos))
+        if st is not None:
+            out[str(slot_idx(c, pos))] = st
+    for k, v in (status or {}).items():          # anything not matched keeps its own key
+        if k not in out and not any(str(slot_idx(c, p)) == k or str(p) == k for p, c in enumerate(chans or [])):
+            out[k] = v
+    return out
+
+
 def _iso_ms(t=None):
     """UTC time as text with milliseconds, e.g. 2026-11-14T03:21:07.482Z"""
     d = datetime.fromtimestamp(time.time() if t is None else t, timezone.utc)
@@ -652,6 +667,8 @@ def rtl_list():
     for k, d in enumerate(devs):
         out.append({"serial": str(d.get("serial", "")), "label": str(d.get("label", "RTL-SDR")), "pos": k})
     out.sort(key=lambda d: (d["serial"], d["pos"]))
+    if not out:
+        return out, "No RTL-SDR dongle found. " + C.why_radio_missing("rtl")
     return out, ""
 
 
@@ -832,6 +849,14 @@ class HermesLite2:
         hist.append((now, int(c.lost), int(c.packets)))              # losses in the last 15 s say more than the whole-session total
         while len(hist) > 2 and now - hist[0][0] > 15.0:
             hist.pop(0)
+        try:
+            rl, rp = int(c.lost) - hist[0][1], int(c.packets) - hist[0][2]
+            if rl > 0 and rp > 0 and rl > 0.005 * rp:
+                import hl2_audio as _HA
+                _HA._note("netloss", "radio network: %d of %d packets lost in the last 15 s (%.1f%%). Gaps in the sound can come from this: "
+                                     "use a direct network cable and close other network-heavy programs." % (rl, rp, 100.0 * rl / rp))
+        except Exception:
+            pass
         return {"overload": bool(recent), "overload_count": int(getattr(self, "_ov_n", 0)),
                 "lost_packets": int(c.lost), "packets": int(c.packets), "rate": self.rate, "receivers": self.nrx,
                 "recent_lost": int(c.lost) - hist[0][1], "recent_packets": int(c.packets) - hist[0][2]}
@@ -1177,7 +1202,7 @@ def make_handler(settings, state, stop_event, sdr=None):
                 with PAN_FRAME["lock"]:
                     fr = [PAN_FRAME["all"][k] for k in sorted(PAN_FRAME["all"])]
                 self._send(200, json.dumps({"frames": fr, "health": state.get("radio_health", {}),
-                                            "sound": hl2_audio.SND.status()}))
+                                            "sound": sound_by_slot(settings.get()["channels"], hl2_audio.SND.status())}))
             elif self.path.startswith("/slice_audio"):
                 import hl2_audio
                 try:

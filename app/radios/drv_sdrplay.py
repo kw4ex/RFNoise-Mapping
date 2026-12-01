@@ -23,7 +23,7 @@ class SdrplayDriver(B.RadioDriver):
         except Exception as e:
             return {"found": [], "note": "Could not ask for the radio: %s" % e}
         out = [{"label": d.get("label") or d.get("serial") or "SDRplay", "detail": "USB"} for d in devs]
-        return {"found": out, "note": "" if out else "No SDRplay found. Check the USB cable and the SDRplay API."}
+        return {"found": out, "note": "" if out else ("No SDRplay found. " + (C.why_radio_missing("sdrplay") or "Check the USB cable and the SDRplay API."))}
 
     def open(self, rid, settings, chans, ctx):
         import nt_logger as RL

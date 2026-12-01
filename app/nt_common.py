@@ -10,7 +10,7 @@ import re
 import sys
 
 APP_NAME = "RFI Trail"
-VERSION = "2.0.0k"
+VERSION = "2.0.0l"
 IS_MAC = sys.platform == "darwin"
 IS_WIN = sys.platform.startswith("win")
 
@@ -211,6 +211,78 @@ def find_soapy():
                 first += (f" The radio library there is made for Python {m.group(1)}.{m.group(2)}, "
                           f"but this program runs on Python {sys.version_info[0]}.{sys.version_info[1]}.")
     return None, ("SoapySDR is not installed or does not match this Python. " + first).strip()
+
+# ---------------------------------------------------------------------------
+# "Why is my radio not found?"  Asks Windows what is on USB and which driver each device uses,
+# then says in plain words what to do. Only runs when a radio was NOT found.
+# ---------------------------------------------------------------------------
+USB_IDS = {"rtl": ("0BDA", ("2838", "2832")), "sdrplay": ("1DF7", None)}
+GOOD_DRIVERS = ("winusb", "libusb", "libusbk", "usbccgp")
+
+
+def usb_rows_windows():
+    """[(instance id, status, driver service)] for present USB devices; [] if it cannot be asked."""
+    import subprocess
+    ps = ("Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -match '^USB.VID_(0BDA|1DF7)' } | "
+          "ForEach-Object { $s = (Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName DEVPKEY_Device_Service "
+          "-ErrorAction SilentlyContinue).Data; '{0}|{1}|{2}' -f $_.InstanceId, $_.Status, $s }")
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
+                           capture_output=True, text=True, timeout=25)
+    except Exception:
+        return []
+    rows = []
+    for ln in (r.stdout or "").splitlines():
+        p = ln.strip().split("|")
+        if len(p) >= 3 and p[0]:
+            rows.append((p[0], p[1], p[2]))
+    return rows
+
+
+def explain_missing_radio(kind, rows, sdrplay_service=None):
+    """Plain sentence(s) for why a radio of kind 'rtl' or 'sdrplay' was not found. Pure: rows come from usb_rows_windows()
+    (or a test). sdrplay_service: True/False/None (running / not running / unknown)."""
+    vid, pids = USB_IDS[kind]
+    mine = []
+    for iid, status, svc in rows:
+        m = re.match(r"USB\\VID_([0-9A-F]{4})&PID_([0-9A-F]{4})", iid.upper())
+        if m and m.group(1) == vid and (pids is None or m.group(2) in pids):
+            mine.append((iid, status, (svc or "").strip()))
+    if kind == "rtl":
+        if not mine:
+            return ("Windows does not see an RTL-SDR dongle on USB at all. Plug it in directly (not through a weak hub), "
+                    "try another USB port or cable, and close any other radio program.")
+        bad = [x for x in mine if x[2].lower() not in GOOD_DRIVERS]
+        if bad:
+            return ("Windows sees the dongle but it uses the wrong driver (%s). Run Zadig (zadig.akeo.ie), choose Options > List All Devices, "
+                    "pick 'Bulk-In, Interface (Interface 0)' (USB ID 0BDA 2838) and Replace Driver with WinUSB. Then unplug and replug the dongle."
+                    % (bad[0][2] or "none"))
+        return ("Windows sees the dongle and its driver is right, so another program is probably using it (SDR#, SDR++, rtl_tcp), "
+                "or the radio library has no RTL-SDR part. Close other radio programs, unplug and replug the dongle, and scan again.")
+    if not mine:
+        return ("Windows does not see an SDRplay on USB. Plug it in directly, try another port or cable, and make sure the "
+                "SDRplay API is installed (sdrplay.com).")
+    if sdrplay_service is False:
+        return "The SDRplay is plugged in, but the 'SDRplay API Service' is not running. Restart the computer, or start that service in Windows Services."
+    return ("Windows sees the SDRplay. Another program may be using it (SDR Uno, SDRconsole, SDR++), or the SDRplay API needs a computer restart "
+            "after installing. Close other radio programs and scan again.")
+
+
+def why_radio_missing(kind):
+    """Windows only (empty text elsewhere or if it cannot be asked)."""
+    if not IS_WIN:
+        return ""
+    try:
+        rows = usb_rows_windows()
+        svc = None
+        if kind == "sdrplay":
+            import subprocess
+            r = subprocess.run(["sc", "query", "SDRplayAPIService"], capture_output=True, text=True, timeout=10)
+            svc = ("RUNNING" in (r.stdout or "")) if r.returncode == 0 else False
+        return explain_missing_radio(kind, rows, svc)
+    except Exception:
+        return ""
+
 
 RTL_IDS = ("rtl1", "rtl2", "rtl3", "rtl4")      # the places an RTL-SDR dongle can take in a slot's Radio chooser
 

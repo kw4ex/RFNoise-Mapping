@@ -6,7 +6,7 @@ import nt_common as C
 class RtlDriver(B.RadioDriver):
     order = 40
     id, name, kind = "rtl", "RTL-SDR dongles", "iq"
-    accuracy = "Raw radio signal. Each dongle is one receiver; several dongles read together. Not yet tried on real dongles."
+    accuracy = "Raw radio signal. Each dongle is one receiver; several dongles read together. Tried on one RTL-SDR Blog V3 so far."
     cfg_flag = "use_rtl"
 
     def owns(self, value):

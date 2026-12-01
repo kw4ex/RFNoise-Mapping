@@ -681,6 +681,15 @@ class App:
                 L.info("scan: %s: %d found%s" % (d.name, len(r.get("found") or []), (" (" + str(r.get("note"))[:160] + ")") if r.get("note") else ""))
             except Exception:
                 pass
+            # a radio the scan really found gets its tick box ticked, so it shows up in the slots' Radio chooser (2.0.0l).
+            # Scan never UNticks anything (that is what "Scan and set up for me" is for), and pretend radios never tick it.
+            try:
+                if (not practice) and d.cfg_flag and d.id != "cat" and not self.cfg.get(d.cfg_flag) \
+                        and any(f.get("ok") is not False for f in (r.get("found") or [])):
+                    self.update_cfg({d.cfg_flag: True})
+                    L.info("scan: %s found, so it is now ticked" % d.name)
+            except Exception:
+                pass
         return self.hardware_state()
 
     def rebuild_hardware(self):
