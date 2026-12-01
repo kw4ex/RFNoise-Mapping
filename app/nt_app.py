@@ -71,6 +71,7 @@ DEFAULT_CONFIG = {
     "use_rtl": False,                # RTL-SDR dongles (up to 4, untested on real dongles in 1.4.0)
     "use_cat": False,                # radios read over a USB / serial CAT cable (Icom, Yaesu, Kenwood, Elecraft)
     "cat_radios": [],                # each: {"model","port","baud","civ_addr","mode": "follow"|"control"}; slot values cat1..cat4
+    "radio_cal": {},                 # 3.0.0b: calibration (dB) per RADIO, e.g. {"rtl1": 4.5, "sdrplay": -2}: it follows the radio from slot to slot
     "rtl_gain_db": {},               # tuner gain per dongle, 0 to 49 dB, e.g. {"rtl1": 30}
     "hl2_ip": "",                    # empty = search the network
     "hw_profiles": [],               # saved hardware setups (name + radios + GPS + slots), 0.9.0
@@ -445,7 +446,7 @@ class App:
 
     def slot_cfg(self):
         c = self.cfg
-        return {"channels": c.get("channels", []), "hl2_gain_db": c.get("hl2_gain_db", 15), "rtl_gain_db": c.get("rtl_gain_db", {}), "use_rtl": c.get("use_rtl", False),
+        return {"channels": c.get("channels", []), "hl2_gain_db": c.get("hl2_gain_db", 15), "radio_cal": c.get("radio_cal", {}), "rtl_gain_db": c.get("rtl_gain_db", {}), "use_rtl": c.get("use_rtl", False),
                 "if_gain_db": c.get("if_gain_db", 40), "rf_gain_state": c.get("rf_gain_state", 0),
                 "sdr_live": c.get("sdr_live", -1), "hl2_speed": c.get("hl2_speed", "normal")}
 
@@ -1502,6 +1503,17 @@ class Handler(BaseHTTPRequestHandler):
             moved = []
             if isinstance(b.get("channels"), list):
                 b = dict(b); b["channels"], moved = one_slot_per_dongle(b["channels"])
+            if isinstance(b.get("radio_cal"), dict):                  # 3.0.0b: a slot uses the calibration of the radio it is set to
+                rc = {}
+                for k2, v2 in b["radio_cal"].items():
+                    try:
+                        rc[str(k2)] = round(float(v2), 2)
+                    except (TypeError, ValueError):
+                        pass
+                b = dict(b, radio_cal=rc)
+                if isinstance(b.get("channels"), list):
+                    b["channels"] = [dict(ch, cal_db=rc[str(ch.get("radio"))]) if isinstance(ch, dict) and str(ch.get("radio")) in rc else ch
+                                     for ch in b["channels"]]
             APP.update_cfg(b)
             return {"ok": True, "moved": moved}
         if path == "/api/cat/test":                  # the Test button for one CAT radio
