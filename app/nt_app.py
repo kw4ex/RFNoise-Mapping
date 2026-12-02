@@ -2158,6 +2158,11 @@ def main():
         return
 
     L.setup("panel")
+    try:
+        import panadapter as _pa
+        _pa.kill_stale_helpers()                # 3.0.0g: end any radio helper an earlier run left behind
+    except Exception:
+        pass
     _install_exit_notes()
 
     # Started without a console window (Windows double-click)? Send messages to a log file instead.

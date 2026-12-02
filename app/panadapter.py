@@ -13,6 +13,7 @@ import collections
 import math
 import os
 import sys
+import subprocess
 import threading
 import time
 
@@ -397,6 +398,16 @@ def _worker_main(conn, kind, kw):
     except Exception:
         pass
     try:
+        with open(_pid_file(kw.get("radio") or kind), "w") as f:
+            f.write("%d %d" % (os.getpid(), os.getppid()))        # this helper, and the program that made it
+    except Exception:
+        pass
+    try:
+        import multiprocessing as _mp
+        parent = _mp.parent_process()
+    except Exception:
+        parent = None
+    try:
         src = _make_source(kind, kw)
     except BaseException as e:
         try:
@@ -407,8 +418,12 @@ def _worker_main(conn, kind, kw):
     conn.send(("up", _worker_state(src)))
     n = 0
     lastx = None
+    tick = 0
     try:
         while True:
+            tick += 1
+            if parent is not None and tick % 10 == 0 and not parent.is_alive():
+                os._exit(0)                 # the main program is gone (closed or killed): never stay behind holding the radio
             while conn.poll(0.0 if n else 0.5):
                 m = conn.recv()
                 if m[0] == "close":
@@ -445,6 +460,54 @@ def _worker_main(conn, kind, kw):
         os._exit(0)                         # the main program is gone
 
 
+def _pid_file(tag):
+    return os.path.join(L.log_dir(), "helper_%s.pid" % str(tag).replace("/", "_"))
+
+
+def _pid_alive(pid):
+    try:
+        if os.name == "nt":
+            out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=10).stdout.lower()
+            return "python" in out
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except Exception:
+        return True
+
+
+def kill_stale_helpers():
+    """A radio helper left behind by an earlier run (the program was killed, the computer was restarted half way...) still holds its dongle.
+    Each helper writes its own process number and its program's to a small file; one whose program is gone is ended here (at start-up,
+    and before a new helper is made). A helper of a program that is still running is never touched."""
+    import glob
+    mine = {h.proc.pid for h in _HELPERS if h.proc is not None}
+    for fn in glob.glob(os.path.join(L.log_dir(), "helper_*.pid")):
+        try:
+            parts = open(fn).read().split()
+            pid, owner = int(parts[0]), int(parts[1]) if len(parts) > 1 else 0
+        except Exception:
+            pid, owner = 0, 0
+        if pid in mine or owner == os.getpid():
+            continue
+        if owner and _pid_alive(owner):
+            continue                                   # another copy of the program is running and owns it
+        if pid and _pid_alive(pid):
+            try:
+                if os.name == "nt":
+                    subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True, timeout=10)
+                else:
+                    os.kill(pid, 9)
+                L.info("ended a radio helper left behind by an earlier run (process %d)" % pid)
+            except Exception:
+                pass
+        try:
+            os.remove(fn)
+        except Exception:
+            pass
+
+
 _HELPERS = []                      # every radio helper process that is running (so none can be left behind holding a dongle)
 
 
@@ -468,6 +531,7 @@ class ProcSource:
         self.kind = kind
         self.tag = str(kw.get("radio") or kind)
         kill_helpers(self.tag)                         # an older helper for this same radio would still hold it
+        kill_stale_helpers()
         self.conn, child = ctx.Pipe()
         self.proc = ctx.Process(target=_worker_main, args=(child, kind, kw), daemon=True, name="radio-" + kind)
         self.proc.start()
