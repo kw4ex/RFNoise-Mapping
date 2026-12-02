@@ -26,5 +26,10 @@ for _ in range(60):
     time.sleep(0.25)
 else: raise SystemExit("close: the first program did not end")
 ok=wait_up(); assert ok and c.poll() is None, ("close: the new program must be serving", c.poll(), (c.stdout.read() if c.poll() is not None else b"")[-600:])
-c.terminate(); c.wait(timeout=10)
-print("PASS already running: 'show' leaves it alone; 'close' ends it and a new one starts")
+d=start("quit"); d.wait(timeout=40)
+assert d.returncode==0, "quit: the new program must just exit"
+for _ in range(40):
+    if c.poll() is not None: break
+    time.sleep(0.25)
+assert c.poll() is not None and not ping(), "quit: the running program must be closed and nothing started"
+print("PASS already running: 'show' leaves it alone; 'close' ends it and restarts; 'quit' ends it and starts nothing")

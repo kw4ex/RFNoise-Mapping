@@ -2129,33 +2129,56 @@ def one_slot_per_dongle(channels):
     return out, moved
 
 
+def _three_buttons(title, msg, labels):
+    """A small window with three buttons (tkinter). Returns the index of the pressed button, or None if it was closed. Raises if tkinter is missing."""
+    import tkinter as tk
+    res = {"v": None}
+    root = tk.Tk(); root.title(title); root.attributes("-topmost", True); root.resizable(False, False)
+    tk.Label(root, text=msg, justify="left", padx=20, pady=16, font=("Segoe UI", 10)).pack()
+    row = tk.Frame(root); row.pack(pady=(0, 14))
+    def pick(i):
+        res["v"] = i; root.destroy()
+    for i, t in enumerate(labels):
+        tk.Button(row, text=t, width=18, command=lambda i=i: pick(i)).pack(side="left", padx=6)
+    root.update_idletasks()
+    root.geometry("+%d+%d" % ((root.winfo_screenwidth() - root.winfo_width()) // 2, (root.winfo_screenheight() - root.winfo_height()) // 3))
+    root.mainloop()
+    return res["v"]
+
+
 def ask_already_running(ping):
-    """3.0.0h: RFI Trail was started while it is already running. Ask what to do: 'show' the running one, or 'close' it and start a new one.
-    (Never offers to close it while a drive is being logged.) NT_ALREADY_CHOICE=show|close answers without a window (for tests)."""
+    """3.0.0h: RFI Trail was started while it is already running. Ask what to do. Returns 'quit' (close it and stop), 'close' (close it and start a new one),
+    'show' (just show the running one) or 'none'. A drive that is being logged is never closed.
+    NT_ALREADY_CHOICE=show|close|quit answers without a window (for tests)."""
     forced = os.environ.get("NT_ALREADY_CHOICE")
     logging_now = bool(ping.get("logging"))
     if forced:
-        return "show" if (logging_now or forced != "close") else "close"
+        return "show" if (logging_now or forced not in ("close", "quit")) else forced
     ver = ping.get("version") or "?"
+    L = ["Close", "Close && Restart", "Just show running program"]
     if logging_now:
         msg = ("RFI Trail %s is already running and is logging a drive, so it will not be closed.\n\nThe running program will be shown." % ver)
     else:
-        msg = ("RFI Trail %s is already running.\n\nYes = close it and start a new one\nNo = just show the running one\nCancel = do nothing" % ver)
+        msg = "RFI Trail %s is already running.\n\nWhat would you like to do?" % ver
     try:
-        if os.name == "nt":
+        if logging_now and os.name == "nt":
             import ctypes
-            flags = (0x00000040 if logging_now else 0x00000023) | 0x00040000        # information or question icon, always on top
-            if logging_now:
-                ctypes.windll.user32.MessageBoxW(0, msg, "RFI Trail", flags)
-                return "show"
-            r = ctypes.windll.user32.MessageBoxW(0, msg, "RFI Trail", 0x00000003 | 0x00000020 | 0x00040000)      # Yes / No / Cancel
-            return {6: "close", 7: "show"}.get(r, "none")
+            ctypes.windll.user32.MessageBoxW(0, msg, "RFI Trail", 0x00000040 | 0x00040000)
+            return "show"
+        if os.name == "nt":
+            try:
+                i = _three_buttons("RFI Trail", msg, ["Close", "Close & Restart", "Just show running program"])
+                return {0: "quit", 1: "close", 2: "show"}.get(i, "none")
+            except Exception:
+                import ctypes                               # no tkinter: Yes = close and restart, No = just show, Cancel = close only
+                r = ctypes.windll.user32.MessageBoxW(0, msg + "\n\nYes = Close && Restart\nNo = Just show running program\nCancel = Close", "RFI Trail", 0x00000003 | 0x00000020 | 0x00040000)
+                return {6: "close", 7: "show", 2: "quit"}.get(r, "show")
         if sys.platform == "darwin":
-            btn = "Show it" if logging_now else None
-            script = ('display dialog "%s" with title "RFI Trail" buttons {%s} default button "Show the running one"'
-                      % (msg.replace('"', "'").replace("\n", "\\n"), '"Show the running one"' if logging_now else '"Cancel", "Show the running one", "Close it and start a new one"'))
+            btns = '"Just show running program"' if logging_now else '"Close", "Close & Restart", "Just show running program"'
+            script = ('display dialog "%s" with title "RFI Trail" buttons {%s} default button "Just show running program"'
+                      % (msg.replace('"', "'").replace("\n", "\\n"), btns))
             out = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=300).stdout
-            return "close" if "Close it" in out else ("show" if "Show the running" in out else "none")
+            return "close" if "Close & Restart" in out else ("quit" if "button returned:Close" in out else ("show" if "Just show" in out else "none"))
     except Exception:
         pass
     return "show"
@@ -2221,8 +2244,8 @@ def main():
             ping = {}
         if ping.get("app") == "nt":
             choice = ask_already_running(ping)
-            if choice == "close":
-                print("Closing the running RFI Trail so a new one can start...", flush=True)
+            if choice in ("close", "quit"):
+                print("Closing the running RFI Trail%s..." % (" so a new one can start" if choice == "close" else ""), flush=True)
                 try:
                     rq = urllib.request.Request(f"http://127.0.0.1:{args.port}/api/quit", data=b'{"keep_others":true}', method="POST",
                                                 headers={"Content-Type": "application/json", "X-NT": "1"})
@@ -2236,6 +2259,9 @@ def main():
                     except Exception:
                         break
                 time.sleep(1.0)
+                if choice == "quit":
+                    print("RFI Trail was closed.")
+                    return
             elif choice == "show":
                 if not args.no_browser:
                     open_url(f"http://localhost:{args.port}/")
