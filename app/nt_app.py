@@ -1947,7 +1947,8 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/api/quit", "/api/restart"):
             pan_stop_all(); SLICES.stop()
             APP.stop()
-            kill_stray_copies()                              # 0.4.0f: no old copy may be left holding the radio
+            if not b.get("keep_others"):                    # 3.0.0h: a new copy asking this one to close must not be killed too
+                kill_stray_copies()                          # 0.4.0f: no old copy may be left holding the radio
             port = APP.port
             kick = None
             if path == "/api/restart" and sys.platform == "darwin":
@@ -2128,6 +2129,38 @@ def one_slot_per_dongle(channels):
     return out, moved
 
 
+def ask_already_running(ping):
+    """3.0.0h: RFI Trail was started while it is already running. Ask what to do: 'show' the running one, or 'close' it and start a new one.
+    (Never offers to close it while a drive is being logged.) NT_ALREADY_CHOICE=show|close answers without a window (for tests)."""
+    forced = os.environ.get("NT_ALREADY_CHOICE")
+    logging_now = bool(ping.get("logging"))
+    if forced:
+        return "show" if (logging_now or forced != "close") else "close"
+    ver = ping.get("version") or "?"
+    if logging_now:
+        msg = ("RFI Trail %s is already running and is logging a drive, so it will not be closed.\n\nThe running program will be shown." % ver)
+    else:
+        msg = ("RFI Trail %s is already running.\n\nYes = close it and start a new one\nNo = just show the running one\nCancel = do nothing" % ver)
+    try:
+        if os.name == "nt":
+            import ctypes
+            flags = (0x00000040 if logging_now else 0x00000023) | 0x00040000        # information or question icon, always on top
+            if logging_now:
+                ctypes.windll.user32.MessageBoxW(0, msg, "RFI Trail", flags)
+                return "show"
+            r = ctypes.windll.user32.MessageBoxW(0, msg, "RFI Trail", 0x00000003 | 0x00000020 | 0x00040000)      # Yes / No / Cancel
+            return {6: "close", 7: "show"}.get(r, "none")
+        if sys.platform == "darwin":
+            btn = "Show it" if logging_now else None
+            script = ('display dialog "%s" with title "RFI Trail" buttons {%s} default button "Show the running one"'
+                      % (msg.replace('"', "'").replace("\n", "\\n"), '"Show the running one"' if logging_now else '"Cancel", "Show the running one", "Close it and start a new one"'))
+            out = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=300).stdout
+            return "close" if "Close it" in out else ("show" if "Show the running" in out else "none")
+    except Exception:
+        pass
+    return "show"
+
+
 def main():
     global ALLOW_SHARED
     ap = argparse.ArgumentParser(description="RFI Trail control panel")
@@ -2158,11 +2191,6 @@ def main():
         return
 
     L.setup("panel")
-    try:
-        import panadapter as _pa
-        _pa.kill_stale_helpers()                # 3.0.0g: end any radio helper an earlier run left behind
-    except Exception:
-        pass
     _install_exit_notes()
 
     # Started without a console window (Windows double-click)? Send messages to a log file instead.
@@ -2192,10 +2220,29 @@ def main():
                     break
             ping = {}
         if ping.get("app") == "nt":
-            if True:
+            choice = ask_already_running(ping)
+            if choice == "close":
+                print("Closing the running RFI Trail so a new one can start...", flush=True)
+                try:
+                    rq = urllib.request.Request(f"http://127.0.0.1:{args.port}/api/quit", data=b'{"keep_others":true}', method="POST",
+                                                headers={"Content-Type": "application/json", "X-NT": "1"})
+                    urllib.request.urlopen(rq, timeout=5).read()
+                except Exception:
+                    pass
+                for _ in range(60):                       # wait until it has really gone (it lets go of the radios first)
+                    time.sleep(0.25)
+                    try:
+                        urllib.request.urlopen(f"http://127.0.0.1:{args.port}/api/ping", timeout=0.5).read()
+                    except Exception:
+                        break
+                time.sleep(1.0)
+            elif choice == "show":
                 if not args.no_browser:
                     open_url(f"http://localhost:{args.port}/")
                 print("RFI Trail is already running; opened it.")
+                return
+            else:
+                print("RFI Trail is already running; nothing was changed.")
                 return
     except Exception:
         pass
@@ -2204,6 +2251,11 @@ def main():
         gone = [] if os.environ.get("NT_NO_CLEANUP") else device_guard.cleanup_own_leftovers()
         if gone:
             print("Closed " + str(len(gone)) + " leftover RFI Trail helper program(s).", flush=True)
+    except Exception:
+        pass
+    try:
+        import panadapter as _pa
+        _pa.kill_stale_helpers()                # 3.0.0g: end any radio helper an earlier run left behind (the program is not running twice, see above)
     except Exception:
         pass
     port = free_port(args.port)
