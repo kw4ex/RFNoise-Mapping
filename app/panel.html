@@ -990,7 +990,7 @@ body.only-slot #pracBanner{display:none !important}
 <!-- the old separate wide panadapter is now folded into the slots; kept hidden so shared code keeps working -->
 <section class="card" id="cPan" style="display:none">
  <h2>Panadapter: see and hear the band <span class="tag" id="panTag"></span></h2>
- <p class="sub">A live picture of a slice of the radio spectrum, like the display on a ham SDR. <b>Click a signal to listen to it.</b> Use it to find a quiet channel to measure, or to hunt for a noise source. The radio can do only one job at a time, so the full panadapter closes when you start logging. <b>While logging you can still watch one of your frequencies</b> (picture only, no sound), which is handy for spotting noise.</p>
+ <p class="sub">A live picture of a slice of the radio spectrum, like the display on a ham SDR. <b>Click a signal to listen to it.</b> Use it to find a quiet channel to measure, or to hunt for a noise source. The picture and the sound keep running while you log, because the logger reads from the same live view.</p>
  <div class="row">
   <button class="pri" id="bPanStart" onclick="panStart()">&#9654; Start panadapter</button>
   <button class="stop" id="bPanStop" onclick="panStop()" style="display:none">&#9632; Stop panadapter</button>
@@ -1317,7 +1317,7 @@ async function findHl2(){
 function hl2GainReset(){ $("hl2g").value=15; gainChanged("hl2"); }
 
 /* ---------- slots: four live panadapters ---------- */
-const PAGE_VER="3.0.0k";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
+const PAGE_VER="3.0.0";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
 
 /* ----- sound settings (2.0.0a): AGC-off volume, AGC strength, AGC recovery speed ----- */
 let AUDIO_T=null, audioTimer=0;

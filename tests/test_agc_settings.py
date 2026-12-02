@@ -21,6 +21,7 @@ def demod(agc):
     d.rate = 96000; d.decim = 8; d.agc = agc
     d.set_mode("AM", 8000, agc)
     d.tail = np.zeros(0, np.complex64); d.phase = 0; d.car = 0j
+    d.lev = A.Leveller(A.AUDIO_RATE, 1e-4)
     d.peak = 1e-3; d.hang = 0.0; d.dc = 0.0; d.prev = 0j
     return d
 

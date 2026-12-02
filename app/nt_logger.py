@@ -1626,6 +1626,25 @@ def main():
                               make_handler(settings, state, stop_event, sdr))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
+    if panel_owns_radios():
+        # 3.0.0l: the readings come from the control panel. If the panel is gone (killed, crashed), nothing more can be read, so finish
+        # and save the file instead of running on as a lone program that holds the GPS.
+        def _panel_watch():
+            import urllib.request
+            misses = 0
+            while not stop_event.is_set():
+                time.sleep(5)
+                try:
+                    urllib.request.urlopen(os.environ["NT_PANEL"].rstrip("/") + "/api/ping", timeout=3).read()
+                    misses = 0
+                except Exception:
+                    misses += 1
+                    if misses >= 4:                      # about 20 seconds without an answer
+                        print("The control panel is gone, so logging is ending and the file is being saved.", flush=True)
+                        stop_event.set()
+                        return
+        threading.Thread(target=_panel_watch, daemon=True).start()
+
     print("=" * 62)
     print(f" Logging to   : {path}")
     print(f" Radio        : {sdr.name}")

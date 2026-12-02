@@ -6,12 +6,20 @@ Not made or approved by SDRplay, Microsoft or any radio maker.
 Find where radio noise (power lines, poles, noisy buildings) is strongest: drive a route with a radio
 and a GPS and the program draws the readings as coloured dots on a street map.
 
+WHAT IS NEW IN 3.0
+  - The live view keeps running while you log: Start logging no longer takes the radio away, the logger reads from the live view.
+  - Every USB radio (RTL-SDR, SDRplay) runs in its own helper program, so a driver crash restarts only that slot.
+  - Calibration belongs to the radio, not the slot.
+  - Start the program again while it is running and a window offers Close, Close & Restart or Just show running program
+    (a copy that is logging is never closed). So the icon itself can close the program.
+  - How it is built, and why: docs/How-RFI-Trail-Works.md (also in the user guide, section 13).
+
 WHAT IS NEW SINCE 2.0.0a (versions b to k)
   - FlexRadio slots: zoom, drag the tuning bar to retune, a Centre button and Keep centred, and Mute radio speaker.
   - GPS wording now fits whichever phone app you use (GPS2IP, NMEA Gps...). "Hide unused" hides slots with no radio.
   - Point at anything and press ? for help. The top bar and the Compact and Car views are tidier (no wrapping or overlap).
   - Map pages: the boxes fold up to their title, and the colour bar is a two-handle slider for Min and Max.
-    The full list is in docs/release-notes/v2.0.0u.md.
+    The full list is in docs/release-notes/v3.0.0.md.
   - RTL-SDR dongles have the full live view (spectrum, waterfall, zoom, sound, squelch, gain). There is no Live button any more:
     every radio that can listen is live all the time, and where two slots share one tuner you touch the slot you want.
     FM broadcast plays in wide FM by itself. The dongle's centre spike no longer fools the meter. No more sound dropouts.

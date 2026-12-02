@@ -602,6 +602,10 @@ running_version() {      # the version a running copy reports on port \$1
     curl -s -m 1 "http://127.0.0.1:\$1/api/ping" 2>/dev/null | sed -n 's/.*"version": *"\\([^"]*\\)".*/\\1/p'
 }
 
+running_logging() {      # yes if the running copy on port \$1 is logging a drive (it is then never closed)
+    curl -s -m 1 "http://127.0.0.1:\$1/api/ping" 2>/dev/null | grep -q '"logging": *true' && echo yes
+}
+
 this_version() {         # the version that is installed on disk
     sed -n 's/^VERSION *= *"\\([^"]*\\)".*/\\1/p' nt_common.py 2>/dev/null | head -1
 }
@@ -695,17 +699,24 @@ RP="\$(running_port)"
 trace "found running copy on port: \${RP:-none}; a program process exists: \$(stuck_copy && echo yes || echo no)"
 if [ -n "\$RP" ]; then
     RV="\$(running_version "\$RP")"; TV="\$(this_version)"
-    if [ -n "\$RV" ] && [ -n "\$TV" ] && [ "\$RV" != "\$TV" ]; then
-        ANS="\$(osascript -e 'button returned of (display dialog "A different version of RFI Trail is already running.\\n\\nRunning now: '"\$RV"'\\nInstalled: '"\$TV"'\\n\\nClose it and start the installed version?\\n\\n(Closing it stops any recording in progress. Data already saved is kept.)" buttons {"Cancel", "Open the running one", "Close it and start fresh"} default button "Close it and start fresh" cancel button "Cancel" with title "RFI Trail" with icon note)' 2>/dev/null)"
+    if [ -n "\$(running_logging "\$RP")" ]; then
+        osascript -e 'display dialog "RFI Trail is already running and is logging a drive, so it will not be closed.\\n\\nThe running program will be shown." buttons {"OK"} default button "OK" with title "RFI Trail" with icon note' >/dev/null 2>&1
+        open "http://localhost:\$RP/"
+        exit 0
+    elif [ -n "\$RV" ] && [ -n "\$TV" ] && [ "\$RV" != "\$TV" ]; then
+        ANS="\$(osascript -e 'button returned of (display dialog "A different version of RFI Trail is already running.\\n\\nRunning now: '"\$RV"'\\nInstalled: '"\$TV"'\\n\\nClose it and start the installed version?" buttons {"Cancel", "Open the running one", "Close it and start fresh"} default button "Close it and start fresh" cancel button "Cancel" with title "RFI Trail" with icon note)' 2>/dev/null)"
     else
-        ANS="\$(osascript -e 'button returned of (display dialog "RFI Trail is already running.\\n\\nWhat would you like to do?\\n\\n(Closing it stops any recording in progress. Data already saved is kept.)" buttons {"Cancel", "Open the running one", "Close it and start fresh"} default button "Open the running one" cancel button "Cancel" with title "RFI Trail" with icon note)' 2>/dev/null)"
+        ANS="\$(osascript -e 'button returned of (display dialog "RFI Trail is already running.\\n\\nWhat would you like to do?\\n\\n(Data already saved is kept.)" buttons {"Close", "Close & Restart", "Just show running program"} default button "Just show running program" with title "RFI Trail" with icon note)' 2>/dev/null)"
     fi
     case "\$ANS" in
-        "Open the running one")
+        "Just show running program"|"Open the running one")
             open "http://localhost:\$RP/"
             exit 0 ;;
-        "Close it and start fresh")
+        "Close & Restart"|"Close it and start fresh")
             close_all ;;
+        "Close")
+            close_all
+            exit 0 ;;
         *)
             exit 0 ;;
     esac

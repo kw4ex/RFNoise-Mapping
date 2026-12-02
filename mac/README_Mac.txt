@@ -1,4 +1,4 @@
-RFI Trail 2.0.0u - Mac
+RFI Trail 3.0.0 - Mac
 ================================================================
 Design and on-air testing by KW4EX. No warranty. Use at your own risk.
 Not made or approved by SDRplay, Apple or any radio maker.
@@ -24,6 +24,14 @@ ABOUT RFI TRAIL
   available for CAT/Flex slots yet.
   Neither the CAT radio table nor the Flex support has been checked on real radios yet.
 
+WHAT IS NEW IN 3.0
+  - The live view keeps running while you log: Start logging no longer takes the radio away, the logger reads from the live view.
+  - Every USB radio (RTL-SDR, SDRplay) runs in its own helper program, so a driver crash restarts only that slot.
+  - Calibration belongs to the radio, not the slot.
+  - Start the program again while it is running and a window offers Close, Close & Restart or Just show running program
+    (a copy that is logging is never closed). So the icon itself can close the program.
+  - How it is built, and why: docs/How-RFI-Trail-Works.md (also in the user guide, section 13).
+
 WHAT IS NEW SINCE 2.0.0a (versions b to k)
   - The Desktop icon now starts the program in a way macOS 27 does not stop. It also checks for a
     copy that is already running (or a different version, or a stuck one) and tells you what it found.
@@ -35,7 +43,7 @@ WHAT IS NEW SINCE 2.0.0a (versions b to k)
   - GPS wording now fits whichever phone app you use (GPS2IP, NMEA Gps...). "Hide unused" hides slots with no radio.
   - Point at anything and press ? for help. The top bar and the Compact and Car views are tidier (no wrapping or overlap).
   - Map pages: the boxes fold up to their title, and the colour bar is a two-handle slider for Min and Max.
-    The full list is in docs/release-notes/v2.0.0u.md.
+    The full list is in docs/release-notes/v3.0.0.md.
   - RTL-SDR dongles have the full live view (spectrum, waterfall, zoom, sound, squelch, gain). There is no Live button any more:
     every radio that can listen is live all the time, and where two slots share one tuner you touch the slot you want.
     FM broadcast plays in wide FM by itself. The dongle's centre spike no longer fools the meter. No more sound dropouts.
@@ -50,7 +58,7 @@ WHAT YOU NEED
     library (the installer offers to help). Practice mode and maps need neither.
 
 INSTALL - STEP BY STEP
-  1. You need the Mac download: RFI_Trail_Mac_v2.0.0u (a folder, or the zip of the same name).
+  1. You need the Mac download: RFI_Trail_Mac_v3.0.0 (a folder, or the zip of the same name).
   2. If it is a zip, open Downloads and double-click it to unzip it. Keep the folders
      "mac" and "app" together.
   3. Open the "mac" folder. Right-click  Install_RFI_Trail.command  and choose Open,

@@ -36,7 +36,7 @@ th{background:#f0f3f7}
 <a href="#need">1. What you need</a> &middot; <a href="#install">2. Download and install</a> &middot; <a href="#radio">3. The radio driver</a> &middot; <a href="#practice">4. First try (no hardware)</a> &middot;
 <a href="#gps">5. Connect the GPS</a> &middot; <a href="#collect">6. Collect data</a> &middot; <a href="#tools">Newer tools</a> &middot; <a href="#best">Best use: what each radio can do</a> &middot; <a href="#where">7. Where your data is stored</a> &middot;
 <a href="#maps">8. Make, view, print, save, email maps</a> &middot; <a href="#hunt">9. Finding the noise source</a> &middot; <a href="#accuracy">10. Accuracy and calibration</a> &middot;
-<a href="#trouble">11. Troubleshooting</a> &middot; <a href="#more">12. Updating, moving, uninstalling</a> &middot; <a href="#thanks">About and thanks</a></div>
+<a href="#trouble">11. Troubleshooting</a> &middot; <a href="#more">12. Updating, moving, uninstalling</a> &middot; <a href="#design">13. How it is built, and why</a> &middot; <a href="#thanks">About and thanks</a></div>
 
 <h2 id="need">1. What you need</h2>
 <ul>
@@ -56,8 +56,8 @@ th{background:#f0f3f7}
 <h2 id="install">2. Download and install</h2>
 <p>RFI Trail comes as <b>one download for each kind of computer</b>. Each one is a zip file with a short <span class="k">START_HERE.txt</span> inside. No account is needed, and nothing is sent anywhere.</p>
 <ul>
- <li><b>Mac:</b> <span class="k">RFI_Trail_Mac_v3.0.0k.zip</span> (the folder of the same name is the unzipped copy)</li>
- <li><b>Windows 10 / 11:</b> <span class="k">RFI_Trail_Windows_v3.0.0k.zip</span></li>
+ <li><b>Mac:</b> <span class="k">RFI_Trail_Mac_v3.0.0.zip</span> (the folder of the same name is the unzipped copy)</li>
+ <li><b>Windows 10 / 11:</b> <span class="k">RFI_Trail_Windows_v3.0.0.zip</span></li>
 </ul>
 <div class="box tip">The installer works as an <b>update</b> too: run the newer package's installer and it replaces the program and keeps your drives, maps, recordings and settings.</div>
 
@@ -174,7 +174,7 @@ th{background:#f0f3f7}
  <li><b>Memory frequencies:</b> shared by all four slots. Click one to tune the slot you last touched, with its mode and filter. To add your own, tune a slot, type an optional name in that slot and press <b>Save this frequency</b>. Delete one with the &times; in the <b>Markers and memory frequencies</b> box. A starter list (WWV, CHU, weather, airband and others) is included.</li>
  <li><b>Remembered:</b> each slot remembers its frequency, mode, width, radio, zoom, centre and width of view, scale, filter, AGC, volume, squelch and lock between visits.</li>
 </ol>
-<p><b>While you are logging:</b> Hermes slots stay fully live. An SDRplay slot has to retune for each reading, so while mapping it shows its latest reading and a small history line instead of a picture; the live picture comes back the moment you pause or stop. <span class="btn">Pause recording</span> stops the dots (at a traffic light, say) and brings every slot back to full life; press it again to carry on. <b>Pause automatically</b> (box 1) does this by itself when you have not moved for a number of seconds (10 by default) and resumes when you move. <span class="btn">Free the radios for other programs</span> (in <b>Settings</b>) lets another program use the radio; <span class="btn">Start live view</span>, above the slots, brings it back.</p>
+<p><b>While you are logging:</b> every slot stays live, with its picture and its sound. The logger does not take a radio from the live view; it asks the live view for each reading. A frequency that is <b>inside the picture</b> is measured with no change to the radio. A frequency <b>outside the picture</b> needs the radio to retune for a few tenths of a second, so that slot&rsquo;s sound pauses briefly at each dot: keep the picture wide enough to hold the frequencies you log. <span class="btn">Pause recording</span> stops the dots (at a traffic light, say); press it again to carry on. <b>Pause automatically</b> (box 1) does this by itself when you have not moved for a number of seconds (10 by default) and resumes when you move. <span class="btn">Free the radios for other programs</span> (in <b>Settings</b>) lets another program use the radio; <span class="btn">Start live view</span>, above the slots, brings it back.</p>
 <div class="box tip">The level shown is <b>dBFS, not calibrated</b>. It is good for comparing places, not for absolute measurements. Recording <b>always uses fixed gain</b>, never automatic gain, so the picture shows what is recorded.</div>
 
 <h2 id="hardware">Hardware setup, S-units and Max speed test</h2>
@@ -262,8 +262,8 @@ th{background:#f0f3f7}
 <h3>The radios side by side</h3>
 <table>
 <tr><th>Radio</th><th>Receivers at the same moment</th><th>Range</th><th>Sound and recording</th><th>Catches</th></tr>
-<tr><td><b>SDRplay RSP1</b> (USB)</td><td>One tuner. Two slots on it take turns.</td><td>HF to VHF and airband</td><td>Yes. Not while logging.</td><td>The outer 6% of its picture is less accurate (shaded grey). While logging it retunes for every reading, so it shows a small history line, not a picture.</td></tr>
-<tr><td><b>RTL-SDR dongles</b> (USB, up to 4)</td><td>One tuner <b>per dongle</b>. Different dongles run side by side.</td><td>About 24&nbsp;MHz to 1.7&nbsp;GHz. Below 24&nbsp;MHz the V3 uses direct sampling (weaker).</td><td>Yes. Not while logging. Tried on one RTL-SDR Blog V3 (FM, weather, VHF/UHF); HF not judged yet.</td><td>Picture width at most 2&nbsp;MHz. Below about 1.7&nbsp;MHz it is weak. Different dongles have different gain, so compare a place only with the same slot. Needs a powered hub for several.</td></tr>
+<tr><td><b>SDRplay RSP1</b> (USB)</td><td>One tuner. Two slots on it take turns.</td><td>HF to VHF and airband</td><td>Yes, also while logging.</td><td>The outer 6% of its picture is less accurate (shaded grey). While logging, a frequency outside the picture needs a short retune (the sound pauses a moment).</td></tr>
+<tr><td><b>RTL-SDR dongles</b> (USB, up to 4)</td><td>One tuner <b>per dongle</b>. Different dongles run side by side.</td><td>About 24&nbsp;MHz to 1.7&nbsp;GHz. Below 24&nbsp;MHz the V3 uses direct sampling (weaker).</td><td>Yes, also while logging. Tried on one RTL-SDR Blog V3 (FM, weather, VHF/UHF); HF not judged yet.</td><td>Picture width at most 2&nbsp;MHz. Below about 1.7&nbsp;MHz it is weak. Different dongles have different gain, so compare a place only with the same slot. Needs a powered hub for several.</td></tr>
 <tr><td><b>Hermes Lite 2</b> (network)</td><td>Several. All slots live together.</td><td>Up to about 38&nbsp;MHz</td><td>Yes, also while driving.</td><td>Use a cable, not Wi-Fi. Strong stations can overload it: the program warns you and offers to lower the gain.</td></tr>
 <tr><td><b>ANAN</b> (network)</td><td>Several. All slots live together.</td><td>Up to about 55&nbsp;MHz</td><td>Yes.</td><td>Same network advice as the Hermes.</td></tr>
 <tr><td><b>FlexRadio</b> (Control mode)</td><td>Each slot has its own slice and panadapter inside the radio.</td><td>As the radio</td><td>Yes in Control mode.</td><td>Zoom changes the radio&rsquo;s own panadapter width (25&nbsp;kHz to 1.6&nbsp;MHz).</td></tr>
@@ -295,7 +295,7 @@ th{background:#f0f3f7}
 <ol>
  <li>Raise a slot&rsquo;s <b>volume</b> above 0 to hear it.</li>
  <li>Every slot that has its volume up plays at once, mixed together. Use <b>Mute</b> to silence one.</li>
- <li><b>Record</b> saves what one slot plays as a small WAV file. Recording and listening to an SDRplay or RTL slot stop while logging, because the radio is busy measuring.</li>
+ <li><b>Record</b> saves what one slot plays as a small WAV file. Recording and listening keep working while logging.</li>
  <li>Your browser may hold the sound back until you click once on the page.</li>
 </ol>
 
@@ -447,6 +447,9 @@ Only <b>one program</b> can use the radio at a time: close Thetis or SDR Console
 <tr><td>Map shows dots but no streets</td><td>The street background needs internet when you open the map. Connect and reload. Use the layers button to try <b>Satellite</b>.</td></tr>
 <tr><td>Dots are far from the road</td><td>See section 10 (GPS accuracy). Try the USB GPS, or place the GPS where it sees more sky.</td></tr>
 <tr><td>Email button opens a blank email</td><td>Your email program can't be controlled automatically. Drag the file shown in the folder window into the email.</td></tr>
+<tr><td>"No RTL-SDR dongle was found" on a slot</td><td>Close other radio programs (SDR#, SDR++, rtl_tcp), unplug and re-plug the dongle. The program tries again every 15 seconds by itself, so the slot starts as soon as the dongle is found. If it still fails after a crash, close RFI Trail, end any leftover <code>python.exe</code> in Task Manager, and start again.</td></tr>
+<tr><td>A slot blinks and restarts</td><td>The radio driver crashed and only that slot was restarted (this is the protection described in section 13). If it repeats, note when, and send the support file.</td></tr>
+<tr><td>A window asks &ldquo;RFI Trail is already running&rdquo;</td><td>You started a second copy. <b>Close</b> closes the running one, <b>Close &amp; Restart</b> closes it and starts a new one, <b>Just show running program</b> opens its screen. A copy that is logging is never closed.</td></tr>
 <tr><td>The window won't open / blank page</td><td>Windows: start it with <b>Start_RFI_Trail.bat</b> and read the messages in its window. Mac: look in <code>~/Library/Logs/RFI_Trail.log</code>. Send it to Claude.</td></tr>
 </table>
 
@@ -466,6 +469,161 @@ Only <b>one program</b> can use the radio at a time: close Thetis or SDR Console
 <tr><td><b>AM / FM</b></td><td>Radio modulation types. AM responds to amplitude noise (like power-line noise); FM mostly ignores it.</td></tr>
 </table>
 <div class="box tip"><b>Sound: AGC and volume (new in 2.0.0i).</b> Press <span class="btn">Settings&hellip;</span> and find <b>Sound: AGC and volume</b>. Three sliders change how every slot sounds, and the change works at once and is remembered: <b>Volume with AGC off</b> (higher is louder; use it when a slot is set to AGC <b>Off</b> and is too quiet), <b>AGC strength</b> (the most one loud burst may turn the volume down; lower means the sound dips less; "built in" is the normal setting) and <b>AGC recovery speed</b> (how fast the volume comes back after a burst; higher is faster, and it works with Fast, Medium and Slow). <b>Put the sound defaults back</b> returns all three to normal.</div>
+<h2 id="design">13. How RFI Trail is built, and why</h2>
+<!-- Same text as docs/How-RFI-Trail-Works.md. If you change one, change the other. -->
+<p>This page explains how the program is put together: who does what, what happens when you press a button, how a failure in one place is kept from taking down the rest, why the 3.0 changes were made, and what they cost. You do not need it to use the program, but it makes the behaviour easier to predict, and it tells you what to look at when something goes wrong.</p>
+<h3>13.1 The pieces</h3>
+<p>RFI Trail is not one program but a small team of programs that talk to each other on your own computer. Nothing here goes over the internet (only the map tiles do).</p>
+<table>
+<thead>
+<tr>
+<th>Piece</th>
+<th>What it is</th>
+<th>When it exists</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>The page</strong></td>
+<td>The screen you see in your browser (<code>localhost:8790</code>), or the phone page</td>
+<td>While you use it</td>
+<td>Shows pictures and buttons. It holds no radio and no data of its own; close it and the program can carry on.</td>
+</tr>
+<tr>
+<td><strong>The control panel</strong></td>
+<td>The main program (<code>nt_app.py</code>)</td>
+<td>From the start icon until you close the program</td>
+<td>The hub. Serves the page, keeps your settings, starts and stops everything else, draws the live pictures and plays the sound.</td>
+</tr>
+<tr>
+<td><strong>A radio helper</strong></td>
+<td>One small program per USB radio (each RTL-SDR dongle, the SDRplay)</td>
+<td>While that radio has a live view</td>
+<td>Owns the dongle. It does nothing but talk to the driver and hand finished blocks of samples to the control panel.</td>
+</tr>
+<tr>
+<td><strong>The network and CAT radios</strong></td>
+<td>Part of the control panel (the "slices" engine)</td>
+<td>While their slots are live</td>
+<td>The ANAN, Hermes Lite 2, FlexRadio and CAT radios are read inside the control panel, one thread each. They need no vendor driver, so they cannot crash the way a driver can.</td>
+</tr>
+<tr>
+<td><strong>The logger</strong></td>
+<td>A separate program (<code>nt_logger.py</code>)</td>
+<td>Only between <strong>Start logging</strong> and <strong>Stop logging</strong></td>
+<td>Reads the GPS, decides when the next dot is due, asks for the signal level of each of your frequencies, and writes the file.</td>
+</tr>
+</tbody>
+</table>
+<p>Your data lives in plain files (the drive's <code>.csv</code>, the maps, the settings), so none of the pieces above holds anything you could lose by closing it.</p>
+<h3>13.2 The flow of actions</h3>
+<h3>Starting the program</h3>
+<ol>
+<li>You click the desktop icon. The new copy first asks whether RFI Trail is <strong>already running</strong> (it asks the running copy over the local port). If so, a small window offers <strong>Close</strong>, <strong>Close &amp; Restart</strong> or <strong>Just show running program</strong>. A copy that is logging is never closed.</li>
+<li>It ends any radio helper that an earlier run left behind (a helper that still holds a dongle is the usual reason for "No RTL-SDR dongle found" after a crash).</li>
+<li>It starts the control panel and opens the page.</li>
+<li>For every slot that has a USB radio, the control panel starts a helper, and the live view (spectrum, waterfall, sound) begins. Network and CAT slots start their reading threads. A radio that is missing is retried every 15 seconds and the slot says why.</li>
+</ol>
+<h3>The live view (always running)</h3>
+<p>A helper reads the dongle in blocks of about 40 ms of radio and sends each block to the control panel. The control panel makes the picture (a spectrum and a waterfall line) and the sound from it, and the page asks for them about 25 times a second. This runs whether or not you are logging.</p>
+<h3>Start logging</h3>
+<ol>
+<li>The control panel decides, radio by radio, who keeps what: every radio that has a live view <strong>stays open in the control panel</strong>, and the logger is told so (it is given the panel's address and the list of radios).</li>
+<li>It starts the logger. The logger opens the GPS and, for each of your frequencies, gets its reading from the live view instead of opening the radio:</li>
+<li>a USB radio's helper keeps its <strong>last block</strong> of samples; the logger's reading is a measurement of that block (about 33 ms of radio at 1 million samples a second). If the frequency is inside the picture, nothing is retuned. If it is outside, the helper retunes for a moment, measures, and goes back; the reading is marked as retuned;</li>
+<li>a network or CAT radio's reading comes from the receiver the slot already has. A reading older than about 3 seconds is thrown away rather than logged as if it were fresh.</li>
+<li>When the distance (or the time) for the next dot has passed, the logger takes one reading of each frequency, writes one row per frequency (position, speed, level, calibrated level, slot, radio), and flushes the file to disk.</li>
+<li>The control panel shows the latest readings and builds the map from the file.</li>
+</ol>
+<h3>Stop logging and closing</h3>
+<p><strong>Stop logging</strong> ends the logger, which finishes and keeps its file. The live views carry on. <strong>Quit</strong> (or closing the browser window, if that setting is on) stops the live views, the logger and the helpers. If the control panel is killed while logging, the helpers end by themselves within seconds, and the logger, which can no longer get readings, ends and keeps its file after about 20 seconds.</p>
+<h3>13.3 How things are kept apart, and what happens when one fails</h3>
+<p>The idea is simple: <strong>put every part that can fail badly in a box of its own</strong>, and make the box easy to rebuild.</p>
+<table>
+<thead>
+<tr>
+<th>What fails</th>
+<th>What you see</th>
+<th>Why the rest keeps working</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The dongle's driver crashes ("access violation")</td>
+<td>That one slot blinks and restarts within a second or two</td>
+<td>The driver lives in the radio's own helper process. When it dies, only that process dies; the control panel notices, and starts a new helper.</td>
+</tr>
+<tr>
+<td>A dongle is unplugged</td>
+<td>The slot says the radio is not available and retries every 15 seconds; other slots carry on</td>
+<td>The helper fails to start, and that is reported as a message, not a crash.</td>
+</tr>
+<tr>
+<td>The program is killed or the computer crashes</td>
+<td>After a restart, the dongle is free</td>
+<td>A helper ends itself when its program is gone. Each helper also writes a small file naming itself and its program; the next start-up ends any helper whose program no longer exists.</td>
+</tr>
+<tr>
+<td>The logger is stopped or fails</td>
+<td>The live view and sound are unaffected</td>
+<td>The logger never owns a radio; it only asks for readings.</td>
+</tr>
+<tr>
+<td>The control panel is killed during logging</td>
+<td>Logging ends and the file is kept</td>
+<td>The logger checks that the panel still answers, and finishes cleanly if it does not.</td>
+</tr>
+<tr>
+<td>A network radio drops packets</td>
+<td>A message in the log, with the percentage</td>
+<td>The radio's thread keeps going; the sound may have gaps, the logged level is not affected.</td>
+</tr>
+<tr>
+<td>A reading cannot be taken (radio busy, stale reading)</td>
+<td>That reading is skipped, never made up</td>
+<td>A dot is written only from a real reading.</td>
+</tr>
+<tr>
+<td>The page is closed or crashes</td>
+<td>Nothing; logging continues</td>
+<td>The page holds no state that matters.</td>
+</tr>
+</tbody>
+</table>
+<p>Two more rules make errors easy to find: every message that matters is written, with the time, to <code>Logs\program_errors.log</code> (the <strong>support file</strong> in Settings bundles it), and a crashed helper leaves a <code>crash_trace_helper_*.txt</code> there.</p>
+<h3>13.4 Why the 3.0 changes were made</h3>
+<p>Version 2 already had a live view and a logger, but they were two programs that wanted <strong>the same radio</strong>, and the radio can be opened by only one of them. That led to a string of problems, and each 3.0 change answers one of them.</p>
+<ul>
+<li><strong>"One bad driver stops everything."</strong> The Windows RTL-SDR driver can crash the whole program with no warning. <em>Change: each USB radio gets its own helper process.</em> A crash then costs one slot a second or two. Chosen over "catch the error" because a driver crash cannot be caught from inside the program that is running it.</li>
+<li><strong>"Pressing Start logging takes the radio away."</strong> In version 2 the live view closed so the logger could open the radio: the picture and the sound stopped, a network radio restarted, messages said to restart the radio. <em>Change: the live view always owns the radio and the logger asks it for readings.</em> This is also what you asked for in plain words: live view always running, recording just starts and stops with what the live view already supplies. It removes a whole class of "who has the radio now?" bugs.</li>
+<li><strong>"Calibration followed the slot, not the radio."</strong> A calibration belongs to a radio and its antenna, not to the box on the screen that happens to use it. <em>Change: calibration is stored per radio and every slot using that radio shows it.</em></li>
+<li><strong>"A dongle stayed busy after a crash."</strong> <em>Change: helpers end themselves, leave a trace file and are cleaned up at the next start.</em></li>
+<li><strong>"Starting a second copy caused confusing errors."</strong> <em>Change: the start-up check and its three choices.</em></li>
+<li><strong>Smaller fixes that came from testing on real equipment:</strong> the logger no longer asks the panel for 20 or more readings a second while it waits for the next dot (this cut the RTL's sound), helper commands on Windows no longer flash a black window, and the live map can no longer show through a window opened over it.</li>
+</ul>
+<h3>13.5 What it costs: the downsides</h3>
+<p>Every design is a trade. These are the ones to know about.</p>
+<ul>
+<li><strong>More processes.</strong> Each USB radio costs one extra program (about a second to start, and some memory). Several dongles mean several helpers. This is the price of isolation.</li>
+<li><strong>Starting a helper is not free.</strong> A missing dongle is retried every 15 seconds, and each try starts a new helper that fails; it is quick and now invisible, but it is work that a cheaper check could avoid. The check cannot simply be done in the main program, because asking the driver is the very thing that can crash it.</li>
+<li><strong>Samples are copied between programs.</strong> A radio's blocks (a few megabytes a second) travel through a pipe to the control panel. This is comfortable for one or two dongles, and one more thing to watch if many run on a slow computer.</li>
+<li><strong>A frequency outside the picture costs a retune.</strong> A frequency inside the live picture is measured without touching the radio. One that is outside it needs the helper to retune for a few tenths of a second, so the <strong>sound pauses briefly at every dot</strong> for that slot. Keep the picture wide enough to hold the frequencies you log, or put each such frequency on its own radio.</li>
+<li><strong>The logger now depends on the control panel.</strong> It holds no radio of its own, so if the panel stops answering, logging ends (and saves). Before, the logger was more independent.</li>
+<li><strong>A reading is a snapshot, not an average.</strong> It measures the latest block (about a thirtieth of a second), which is fast, and is what lets a dot be placed accurately, but it fluctuates more than a long average. Compare places with the same slot and use the <strong>Peak or average</strong> setting for the map.</li>
+<li><strong>Closing a helper does not close the driver politely.</strong> To avoid the driver's own shutdown crash, the helper ends abruptly. In rare cases a dongle then needs to be unplugged and plugged back in.</li>
+<li><strong>Stopping a live view while logging means no readings for that radio.</strong> The logger will say the live view is not running and skip those readings until it is started again.</li>
+<li><strong>Network radios depend on the network.</strong> Packet loss shows up as gaps in sound; use a cable.</li>
+<li><strong>Only a little of it is proven on a long real drive.</strong> The behaviour above is tested on the bench and in short drives with an ANAN, a FlexRadio, an SDRplay and an RTL-SDR; a long noise-hunting drive checked against a known source is still ahead.</li>
+</ul>
+<h3>13.6 Where to look when something is wrong</h3>
+<ol>
+<li>The top bar shows the <strong>version</strong>; make sure it is the one you think you are running.</li>
+<li>The slot's own message says what the radio reported.</li>
+<li><code>Logs\program_errors.log</code> (Windows) or <code>~/Library/Logs/RFI_Trail.log</code> (Mac) has the details, with times.</li>
+<li><strong>Settings, Make a support file</strong> collects them to send along with a description of what you did.</li>
+</ol>
+
 <h2 id="thanks">About RFI Trail, and thanks</h2>
 <p>RFI Trail finds radio-frequency interference (power-line and other noise) by logging signal level against your GPS position as you drive, and draws it on a street map. It is the successor to <b>RF Noise Map</b>. Designed and tested on the air by KW4EX. No warranty; use at your own risk.</p>
 <p><b>With thanks to Jeff Stuparits, W4DD.</b> This program exists because of Jeff: his own noise-mapping program and his generous help, to me and to many other hams, with isolating noise were the inspiration and the source of many of its ideas.</p>

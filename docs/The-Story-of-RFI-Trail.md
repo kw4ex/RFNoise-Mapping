@@ -6,7 +6,7 @@
 
 ![Control panel](images/panel.png)
 
-> **Honest status:** RFI Trail 2.0.0 is a **testing release**. It has run on a Windows 11 PC and an Apple-silicon MacBook with a real ANAN-7000DLE MkIII and a real FLEX-6700, and, in its RF Noise Map days, with a real SDRplay RSP1 and Hermes Lite 2. From 2.0.0k an RTL-SDR Blog V3 dongle has also been used on the Mac, on FM broadcast, weather and VHF/UHF; HF with the dongle, and CAT radios (Icom, Yaesu, Kenwood, Elecraft), have been tried only against simulated radios. A full real-world noise-hunting drive is the next milestone. Section 11 says plainly where things are proven and where they are not.
+> **Honest status:** RFI Trail 3.0.0 is a **testing release**. It has run on a Windows 11 PC and an Apple-silicon MacBook with a real ANAN-7000DLE MkIII and a real FLEX-6700, and, in its RF Noise Map days, with a real SDRplay RSP1 and Hermes Lite 2. From 2.0.0k an RTL-SDR Blog V3 dongle has also been used on the Mac, on FM broadcast, weather and VHF/UHF; HF with the dongle, and CAT radios (Icom, Yaesu, Kenwood, Elecraft), have been tried only against simulated radios. A full real-world noise-hunting drive is the next milestone. Section 11 says plainly where things are proven and where they are not.
 
 ---
 
@@ -29,7 +29,7 @@ The way of thinking behind RF Noise Map came from Jeff: that you can hunt noise 
 7. [Problems we hit and how they were solved](#7-problems-we-hit-and-how-they-were-solved)
 8. [Making it supportable: logs, a problem finder, clean uninstalls](#8-making-it-supportable-logs-a-problem-finder-clean-uninstalls)
 9. [The case of the impossible readings — and a second radio](#9-the-case-of-the-impossible-readings--and-a-second-radio)
-10. [The product today (RFI Trail 2.0.0)](#10-the-product-today-rfi-trail-200)
+10. [The product today (RFI Trail 3.0.0)](#10-the-product-today-rfi-trail-300)
 11. [Known limitations](#11-known-limitations)
 12. [What comes next](#12-what-comes-next)
 
@@ -249,14 +249,22 @@ Version 1.4.0 adds a third kind of radio: low-price **RTL-SDR USB dongles**, up 
 
 Version 1.3.0 ties the two radios together: a **"Your radios"** box, and a **Radio choice on each of the four frequency slots**. The Hermes Lite 2 might hold an AM broadcast channel and two HF ham bands while the SDRplay covers airband and 70 cm — each radio doing what it is best at, in one drive, on one map. Each reading now also carries its **time to the millisecond**, so the map builder can work out how far the car travelled and place **one dot every X feet**, whatever the driving speed was — keeping the strongest reading in each stretch so a short burst of power-line noise is never averaged away.
 
-## 10. The product today (RFI Trail 2.0.0)
+## 10. The product today (RFI Trail 3.0.0)
 
-**RFI Trail 2.0.0** — a free, open, stand-alone tool for amateur radio. *Design and on-air testing by KW4EX.* MIT licensed. It is the successor to RF Noise Map and replaces it.
+**RFI Trail 3.0.0** — a free, open, stand-alone tool for amateur radio. *Design and on-air testing by KW4EX.* MIT licensed. It is the successor to RF Noise Map and replaces it.
 
 ### Radios as plug-ins
 - **Your own mix of radios**: SDRplay RSP1 (USB), Hermes Lite 2 and ANAN (network cable), FlexRadio 6000/8000 series (network), RTL-SDR dongles (USB), and **CAT radios** (Icom, Yaesu, Kenwood, Elecraft) in **Follow** mode (read only) or **Control** mode (the program tunes the radio).
 - **Each of the four slots picks its own radio**, or Auto decides. Only radios that a slot actually uses are ever opened or checked.
 - **Hardware setup** window: Scan for radios, a status line, a **Ready to drive?** check, radios that were not found are hidden (with Show all), saved setups, and calibration colours per slot.
+
+### What 3.0 changed, and why
+Version 2 had a live view and a logger that both wanted the same radio, and a radio can be opened by only one of them. Pressing **Start logging** closed the live view so the logger could open the radio, and a bad Windows driver could take the whole program down. Version 3.0 rebuilt this around three ideas:
+- **Every USB radio lives in its own small helper program.** If its driver crashes, only that slot blinks and restarts.
+- **The live view always owns the radio, and the logger asks it for readings.** Start logging no longer takes anything away: the picture and the sound keep going, and a reading is taken from what the live view is already hearing. A frequency outside the picture costs a short retune.
+- **Housekeeping:** calibration belongs to the radio (not the slot), leftover helpers are cleaned up, a second copy offers **Close**, **Close & Restart** or **Just show running program**, and a copy that is logging is never closed.
+
+The whole design, the flow of actions, how failures are kept apart, why each change was made and what it costs are in [How RFI Trail is built, and why](How-RFI-Trail-Works.md) ([PDF](guides/How-RFI-Trail-Works.pdf)).
 
 ### On a phone, in the car (2.0.0b to 2.0.0i)
 - A **phone and tablet page** (QR code on the main screen, on by default): big live readout, Start / Stop / Mark spot, a strong-signal alert on the phone, a map that follows you and the four panadapters. **Picture smoothness** gives a smoother panadapter line without touching the logged readings.

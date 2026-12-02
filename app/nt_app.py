@@ -522,7 +522,6 @@ class App:
             self.starting = False
 
     def _start(self):
-        had_view = SLICES.running or pan_running()
         known = ""
         try:                                               # the live view already found the Hermes: hand its address to the logger
             info = getattr(getattr(SLICES, "sdr", None), "radios", {}).get("hl2")
@@ -2155,7 +2154,6 @@ def ask_already_running(ping):
     if forced:
         return "show" if (logging_now or forced not in ("close", "quit")) else forced
     ver = ping.get("version") or "?"
-    L = ["Close", "Close && Restart", "Just show running program"]
     if logging_now:
         msg = ("RFI Trail %s is already running and is logging a drive, so it will not be closed.\n\nThe running program will be shown." % ver)
     else:
