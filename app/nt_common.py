@@ -10,9 +10,23 @@ import re
 import sys
 
 APP_NAME = "RFI Trail"
-VERSION = "3.0.0h"
+VERSION = "3.0.0i"
 IS_MAC = sys.platform == "darwin"
 IS_WIN = sys.platform.startswith("win")
+
+if IS_WIN:
+    # 3.0.0h: on Windows, a helper command run by the program (tasklist, taskkill, powershell, the dongle check) opens a black console
+    # window for a moment. Start every such command with no window, unless a call already chose its own start-up flags.
+    import subprocess as _sp
+    _orig_popen_init = _sp.Popen.__init__
+
+    def _quiet_popen_init(self, *a, **kw):
+        if not kw.get("creationflags"):
+            kw["creationflags"] = 0x08000000                 # CREATE_NO_WINDOW
+        _orig_popen_init(self, *a, **kw)
+    if not getattr(_sp.Popen.__init__, "_rfi_quiet", False):
+        _quiet_popen_init._rfi_quiet = True
+        _sp.Popen.__init__ = _quiet_popen_init
 
 
 def app_dir():
