@@ -1648,6 +1648,9 @@ def main():
 
     def pan_idle(cfg, lat, lon):
         """While waiting for the next dot, keep the live band picture moving. True if we did work."""
+        chans0 = cfg["channels"][:MAX_CHANNELS]
+        if chans0 and all(panel_owns(c.get("radio", "")) for c in chans0):
+            return False                                  # 3.0.0k: the control panel draws its own live picture from the radios it owns; asking it for 20+ readings a second only slowed the radio
         ci = cfg.get("pan_channel", -1)
         chans = cfg["channels"][:MAX_CHANNELS]
         if getattr(sdr, "multi", False):

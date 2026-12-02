@@ -1198,6 +1198,7 @@ class Panadapter:
         if not self.running or rd is None or not hasattr(src, "measure"):
             raise RuntimeError("The live view for this radio is not running.")
         self.last_poll = time.time()
+        self.measures = getattr(self, "measures", 0) + 1          # how many readings the logger has asked for (shown in the frame, for checking)
         rd.want += 1
         try:
             with rd.io:
@@ -1210,7 +1211,7 @@ class Panadapter:
         with self.lock:
             f = self.frame
             base = {"ok": True, "running": self.running, "error": self.error, "practice": self.practice,
-                    "radio": self.name}
+                    "radio": self.name, "measures": getattr(self, "measures", 0)}
             if f is None or f["seq"] == after:
                 base["same"] = True
                 base["seq"] = after if f is None else f["seq"]
