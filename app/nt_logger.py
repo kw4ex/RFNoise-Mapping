@@ -755,8 +755,10 @@ def is_rtl(name):
 
 
 def rtl_list():
-    """The RTL-SDR dongles SoapySDR can see, in a steady order (sorted by serial number, then by
-    position as found), as a list of dicts: serial, label. Returns (list, note)."""
+    """The RTL-SDR dongles, in a steady order (sorted by serial number, then by true position), as a list of dicts: serial, label, pos, held.
+    The driver leaves out a dongle that is open, so the dongles held open (by this program or by one of its radio helpers) are added back.
+    'pos' is the dongle's true position among all of them; it is what tells two dongles with the SAME serial number apart (3.0.0l).
+    Returns (list, note)."""
     SoapySDR, note = C.find_soapy()
     if SoapySDR is None:
         return [], "The radio library (SoapySDR) is not available. " + str(note)
@@ -764,15 +766,23 @@ def rtl_list():
         devs = [dict(d) for d in SoapySDR.Device.enumerate("driver=rtlsdr")]
     except Exception as e:
         return [], "Looking for RTL-SDR dongles failed: %s" % e
-    out = []
-    for k, d in enumerate(devs):
-        out.append({"serial": str(d.get("serial", "")), "label": str(d.get("label", "RTL-SDR")), "pos": k})
-    for h in C.rtl_held():                       # a dongle we hold open is not listed any more by the driver: add it back (2.0.0o)
-        if h["serial"]:
-            if not any(o["serial"] == h["serial"] for o in out):
-                out.append(h)
-        elif len(out) < len(C.rtl_held()):
-            out.append(h)
+    free = [{"serial": str(d.get("serial", "")), "label": str(d.get("label", "RTL-SDR")), "held": False} for d in devs]
+    held = []
+    for h in C.rtl_held():
+        ser = h["serial"]
+        same = sum(1 for f in free if f["serial"] == ser)
+        if ser and same == 1 and sum(1 for x in C.rtl_held() if x["serial"] == ser) == 1 and h.get("pos") is None:
+            continue                                          # a driver that still lists the open dongle, unique serial: already there
+        held.append({"serial": ser, "label": h["label"], "pos": h.get("pos"), "held": True, "mine": bool(h.get("mine"))})
+    total = len(free) + len(held)
+    taken = {h["pos"] for h in held if h["pos"] is not None}
+    spare = [i for i in range(total) if i not in taken]             # the positions the free dongles stand on, in the order the driver gave them
+    for h in held:
+        if h["pos"] is None and spare:
+            h["pos"] = spare.pop(0)                               # (position unknown: take the first free one)
+    for f in free:
+        f["pos"] = spare.pop(0) if spare else total
+    out = free + held
     out.sort(key=lambda d: (d["serial"], d["pos"]))
     if not out:
         return out, "No RTL-SDR dongle found. " + C.why_radio_missing("rtl")
@@ -809,10 +819,12 @@ class RtlSdr(SoapySdr):
             raise RuntimeError("Radio chooser says RTL-SDR %d, but only %d dongle%s found." %
                                (self.index + 1, len(devs), "" if len(devs) == 1 else "s are"))
         pick = devs[self.index]
+        if pick.get("held") and not pick.get("mine"):
+            raise RuntimeError("RTL-SDR %d is already open in another slot or program." % (self.index + 1))
         unique = bool(pick["serial"]) and sum(1 for d in devs if d["serial"] == pick["serial"]) == 1
         # a unique serial number keeps the same dongle in the same slot after a replug; shared serials fall back to position
         args = {"driver": "rtlsdr", "serial": pick["serial"]} if unique else {"driver": "rtlsdr", "rtl": str(pick["pos"])}
-        self.dev = C.rtl_device(SoapySDR, args)
+        self.dev = C.rtl_device(SoapySDR, args, pos=pick["pos"])
         self.name = "RTL-SDR %d (%s)" % (self.index + 1, pick["serial"] or pick["label"])
 
     def apply_gain(self, settings):

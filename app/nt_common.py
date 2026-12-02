@@ -10,7 +10,7 @@ import re
 import sys
 
 APP_NAME = "RFI Trail"
-VERSION = "3.0.0"
+VERSION = "3.0.0l"
 IS_MAC = sys.platform == "darwin"
 IS_WIN = sys.platform.startswith("win")
 
@@ -421,26 +421,96 @@ def soapy_driver_state(module_word, pretty):
 _RTL_DEVICES = {}
 
 
-def rtl_device(SoapySDR, args):
+_RTL_POS = {}                  # key of an open dongle -> its true position among all the dongles (set by the caller)
+
+
+def _pid_running(pid):
+    """Is this process number a running program? (no console window, no tasklist)"""
+    try:
+        pid = int(pid)
+        if os.name == "nt":
+            import ctypes
+            k = ctypes.windll.kernel32
+            h = k.OpenProcess(0x1000, False, pid)             # PROCESS_QUERY_LIMITED_INFORMATION
+            if not h:
+                return False
+            code = ctypes.c_ulong(0)
+            ok = k.GetExitCodeProcess(h, ctypes.byref(code))
+            k.CloseHandle(h)
+            return bool(ok) and code.value == 259             # STILL_ACTIVE
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except Exception:
+        return True
+
+
+def _held_files():
+    try:
+        import nt_log
+        return glob.glob(os.path.join(nt_log.log_dir(), "rtl_held_*.json"))
+    except Exception:
+        return []
+
+
+def _write_held(key, pos):
+    """3.0.0l: with a radio helper per dongle, the dongle one program holds open is invisible to the others (the driver no longer lists a dongle
+    that is open). Each holder writes a small note naming the dongle it holds so the others can add it back to their list."""
+    try:
+        import json
+        import nt_log
+        d = dict(key)
+        path = os.path.join(nt_log.log_dir(), "rtl_held_%d_%s.json" % (os.getpid(), "x" if pos is None else pos))
+        with open(path, "w") as f:
+            json.dump({"pid": os.getpid(), "serial": d.get("serial", ""), "pos": pos}, f)
+    except Exception:
+        pass
+
+
+def rtl_device(SoapySDR, args, pos=None):
     """Open an RTL-SDR dongle ONCE and keep it open for the life of the program (2.0.0u).
     On Windows the dongle driver crashes the whole program ("access violation") when its device handle is let go, which happened every time a
     live view was stopped or restarted (for example when a slot's radio was changed). So the handle is never let go: every later
-    live view or logger run reuses it. The dongle stays held until RFI Trail is closed (close it before using the dongle in another program)."""
+    live view or logger run reuses it. The dongle stays held until RFI Trail is closed (close it before using the dongle in another program).
+    pos: the dongle's true position among all the dongles (see rtl_list); it is written down so other programs know this one is taken."""
     key = tuple(sorted((str(k), str(v)) for k, v in dict(args).items()))
     d = _RTL_DEVICES.get(key)
     if d is None:
         d = SoapySDR.Device(dict(args))
         _RTL_DEVICES[key] = d
+    if pos is not None:
+        _RTL_POS[key] = pos
+    _write_held(key, _RTL_POS.get(key))
     return d
 
 
 def rtl_held():
-    """The dongles this program holds open (see rtl_device): a dongle that is open no longer shows up when Windows is asked which dongles
-    are there, so the list of dongles must add these back. Returns dicts: serial, label, pos."""
+    """The dongles held open: by this program (see rtl_device) and by the radio helpers of this program (they write a note each). A dongle that
+    is open no longer shows up when Windows is asked which dongles are there, so the list of dongles must add these back.
+    Returns dicts: serial, label, pos (pos is None when it is not known)."""
     out = []
     for key in _RTL_DEVICES:
         d = dict(key)
-        out.append({"serial": d.get("serial", ""), "label": "RTL-SDR (held open by RFI Trail)", "pos": int(d.get("rtl", 0) or 0)})
+        pos = _RTL_POS.get(key)
+        if pos is None and d.get("rtl") not in (None, ""):
+            pos = int(d.get("rtl") or 0)
+        out.append({"serial": d.get("serial", ""), "label": "RTL-SDR (held open by RFI Trail)", "pos": pos, "mine": True})
+    import json
+    for p in _held_files():
+        try:
+            j = json.load(open(p))
+        except Exception:
+            continue
+        if int(j.get("pid", -1)) == os.getpid():
+            continue                                           # this program's own (listed above)
+        if not _pid_running(j.get("pid", -1)):
+            try:
+                os.remove(p)                                   # its program is gone: the dongle is free again
+            except Exception:
+                pass
+            continue
+        out.append({"serial": j.get("serial", ""), "label": "RTL-SDR (held open by RFI Trail)", "pos": j.get("pos"), "mine": False})
     return out
 
 

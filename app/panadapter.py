@@ -246,10 +246,12 @@ class RtlSource(SdrplaySource):
         if k >= len(devs):
             raise ValueError("The slot says RTL-SDR %d, but only %d dongle%s found." % (k + 1, len(devs), " was" if len(devs) == 1 else "s were"))
         pick = devs[k]
+        if pick.get("held") and not pick.get("mine"):
+            raise ValueError("RTL-SDR %d is already open in another slot or program." % (k + 1))
         unique = bool(pick["serial"]) and sum(1 for d in devs if d["serial"] == pick["serial"]) == 1
         args = {"driver": "rtlsdr", "serial": pick["serial"]} if unique else {"driver": "rtlsdr", "rtl": str(pick["pos"])}
         self.name = "RTL-SDR %d (%s)" % (k + 1, pick["serial"] or pick["label"])
-        self.dev = C.rtl_device(SoapySDR, args)           # opened once and kept (a dongle handle that is let go crashes the program on Windows)
+        self.dev = C.rtl_device(SoapySDR, args, pos=pick["pos"])           # opened once and kept (a dongle handle that is let go crashes the program on Windows)
         self.stream = None
         self._st = C.rtl_state(self.dev)                  # what the dongle was last set to: a dongle that is already set is not set again (2.0.0q)
         self._direct = self._st.get("direct")
