@@ -33,6 +33,8 @@ class AnanDriver(B.RadioDriver):
 
     def open(self, rid, settings, chans, ctx):
         import nt_logger as RL
+        if RL.panel_owns(rid):                          # 3.0.0f: the control panel keeps the ANAN running; the logger reads from it
+            return RL.RemoteMulti(rid, "ANAN (live view)")
         aset = dict(settings)
         aset["channels"] = chans
         return RL.AnanRadio(aset, "", ctx.get("hl2_rate", 96000))

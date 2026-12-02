@@ -58,6 +58,9 @@ class CatDriver(B.RadioDriver):
         return {"found": out, "note": "" if out else "None added. Use 'Add a CAT radio' below."}
 
     def open(self, rid, settings, chans, ctx):
+        import nt_logger as RL
+        if RL.panel_owns(rid):
+            return RL.RemoteMulti(rid, "CAT radio " + str(rid) + " (live view)")
         for e in self.entries(settings):
             if e["id"] == rid:
                 return E.CatRadio(e)

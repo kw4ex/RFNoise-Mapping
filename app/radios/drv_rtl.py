@@ -30,7 +30,7 @@ class RtlDriver(B.RadioDriver):
 
     def open(self, rid, settings, chans, ctx):
         import nt_logger as RL
-        if RL.panel_owns_radios():                      # 3.0.0d: the live view owns the dongle; the logger reads from it
+        if RL.panel_owns(rid):                      # 3.0.0d: the live view owns the dongle; the logger reads from it
             return RL.RemoteRadio(rid, "RTL-SDR " + rid[-1] + " (live view)")
         return RL.RtlSdr(settings, rid)
 

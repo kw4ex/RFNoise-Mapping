@@ -1315,7 +1315,7 @@ async function findHl2(){
 function hl2GainReset(){ $("hl2g").value=15; gainChanged("hl2"); }
 
 /* ---------- slots: four live panadapters ---------- */
-const PAGE_VER="3.0.0e";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
+const PAGE_VER="3.0.0f";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
 
 /* ----- sound settings (2.0.0a): AGC-off volume, AGC strength, AGC recovery speed ----- */
 let AUDIO_T=null, audioTimer=0;
@@ -1839,7 +1839,7 @@ function slDraw(i,f,force){
 /* ----- one pass over the four panels, many times a second ----- */
 function slMsg(i){ if(SL.manualStop) return "Live view is stopped. Press <b>Start live view</b> (above) to use the radio again.";
   { const w=(SL.warn||{})[i+1]; if(w) return "This slot cannot be used: "+esc(w)+"<br><span style='font-size:12px'>Change this slot's Radio in its header (above), or tick that radio in <b>Hardware setup</b>. The other slots keep running.</span>"; }
-  if(SL.starting) return isSdSlot(i)&&!$("practice").checked?"Waiting for the radio...":"Starting the radio... (a few seconds)";      /* the SDRplay and the dongles are not restarted by Start logging */
+  if(SL.starting) return !$("practice").checked?"Starting logging... (a few seconds)":"Starting the radio... (a few seconds)";      /* the SDRplay and the dongles are not restarted by Start logging */
   if(PAN&&PAN.on) return "The wide panadapter below is using the radio. Press its Stop button and this slot comes back.";
   if(!$("practice").checked&&!useSdr()&&!useHl2()&&!useRtl()&&!useAnan()&&!CAT.some(c=>c.model)) return "Tick a radio under <b>Your radios</b> in box 1 above (or use Practice mode).";
   if(SL.startErr) return "The radio is not available: "+esc(SL.startErr)+"<br><span style='font-size:12px'>Change the slot's frequency or Radio in the slot's header (above) to fix this. Trying again every 15 seconds.</span>";

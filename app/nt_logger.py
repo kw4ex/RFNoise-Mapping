@@ -692,8 +692,58 @@ class RemoteRadio:
         pass
 
 
+class RemoteMulti:
+    """3.0.0f: the Hermes Lite 2, the ANAN and the CAT radios are owned by the control panel's live view (the slices preview). The logger
+    never opens them: it takes each channel's newest reading from the panel, so Start logging does not restart these radios."""
+    multi = True
+
+    def __init__(self, rid, name):
+        self.rid, self.name = rid, name
+        self.url = os.environ.get("NT_PANEL", "").rstrip("/")
+        self._health, self.last_error = {}, ""
+
+    def apply_gain(self, settings):
+        pass
+
+    def measure_all(self, chans, settings):
+        import base64, json, urllib.request
+        nan = (float("nan"), time.time(), None)
+        body = json.dumps({"radio": self.rid, "channels": [{"mhz": c["mhz"], "bw_khz": c["bw_khz"]} for c in chans]}).encode()
+        try:
+            req = urllib.request.Request(self.url + "/api/slices/latest", data=body, method="POST",
+                                         headers={"X-NT": "1", "Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=5) as r:
+                j = json.loads(r.read())
+        except Exception as e:
+            self.last_error = str(e)
+            return [nan] * len(chans)
+        self.last_error = j.get("note", "")
+        self._health = j.get("health") or {}
+        out = []
+        for it in j.get("results", []):
+            fr = None
+            if it.get("spec"):
+                fr = (float(it["lo"]), int(it["rate"]), np.frombuffer(base64.b64decode(it["spec"]), np.float32), float(it["level"]))
+            out.append((float(it["level"]), float(it["t"]), fr))
+        return out or [nan] * len(chans)
+
+    def health(self):
+        return dict(self._health)
+
+    def slot_notes(self, chans):
+        return {}
+
+    def close(self):
+        pass
+
+
 def panel_owns_radios():
     return bool(os.environ.get("NT_PANEL"))
+
+
+def panel_owns(rid):
+    """Is this radio kept open by the control panel (so the logger reads it from there)?"""
+    return panel_owns_radios() and str(rid) in os.environ.get("NT_PANEL_RADIOS", "").split(",")
 
 
 RTL_IDS = C.RTL_IDS

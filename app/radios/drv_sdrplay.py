@@ -27,7 +27,7 @@ class SdrplayDriver(B.RadioDriver):
 
     def open(self, rid, settings, chans, ctx):
         import nt_logger as RL
-        if RL.panel_owns_radios():
+        if RL.panel_owns(rid):
             return RL.RemoteRadio(rid, "SDRplay (live view)")
         return RL.SoapySdr(settings)
 

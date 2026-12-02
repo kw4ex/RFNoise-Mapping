@@ -29,6 +29,8 @@ class Hl2Driver(B.RadioDriver):
 
     def open(self, rid, settings, chans, ctx):
         import nt_logger as RL
+        if RL.panel_owns(rid):
+            return RL.RemoteMulti(rid, "Hermes Lite 2 (live view)")
         hset = dict(settings)
         hset["channels"] = chans
         return RL.HermesLite2(hset, ctx.get("hl2_ip", ""), ctx.get("hl2_rate", 96000), ctx.get("hl2_port", 1024))

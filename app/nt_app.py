@@ -367,6 +367,26 @@ class App:
             self.save_cfg()
         os.environ["NT_ANAN_IP"] = str(self.cfg.get("anan_ip", "") or "")     # the logger and the live view read it
 
+    def sync_slices(self, raw_channels):
+        """Make the slices preview (the Hermes, ANAN and CAT radios) run with these slots: start it, or follow the slots, or restart it for a radio it never opened."""
+        c = self.cfg
+        chans = self.clean_channels(raw_channels, for_slices=True)
+        gain = {"if_gain_db": int(c["if_gain_db"]), "rf_gain_state": int(c["rf_gain_state"]),
+                "hl2_gain_db": int(c.get("hl2_gain_db", 15)), "view_speed": c.get("hl2_speed", "normal"),
+                "rtl_gain_db": dict(c.get("rtl_gain_db") or {}), "cat_radios": list(c.get("cat_radios") or [])}
+        if not SLICES.running:
+            SLICES.start(bool(c.get("practice")), chans, c.get("hl2_ip", ""), int(c.get("hl2_rate", 96000)), gain)
+            return "started"
+        opened = getattr(getattr(SLICES, "sdr", None), "radios", None)
+        failed = getattr(getattr(SLICES, "sdr", None), "failed", None) or {}
+        if opened and not c.get("practice"):
+            for ch in chans:
+                if ch["radio"] not in opened and ch["radio"] not in failed and not ch.get("skip"):
+                    SLICES.start(False, chans, c.get("hl2_ip", ""), int(c.get("hl2_rate", 96000)), gain)
+                    return "restarted"
+        SLICES.set(channels=chans)
+        return "following"
+
     # ---- logger process control
     def running(self):
         return self.proc is not None and self.proc.poll() is None
@@ -515,16 +535,21 @@ class App:
         # 3.0.0d: the SDRplay and the dongles keep their live view running while logging: the logger reads its readings from it.
         # Only the other radios (Hermes, ANAN, CAT...) still need the live view closed first.
         self.panel_radios = set()
+        self.slice_radios = set()
         if not c["practice"]:
-            self.panel_radios = {ch["radio"] for ch in self.clean_channels(c["channels"])
-                                 if ch["radio"] == "sdrplay" or ch["radio"] in C.RTL_IDS}
+            _all = {ch["radio"] for ch in self.clean_channels(c["channels"])}
+            self.panel_radios = {r for r in _all if r == "sdrplay" or r in C.RTL_IDS}
+            self.slice_radios = _all - self.panel_radios            # 3.0.0f: the Hermes, ANAN and CAT radios stay open in the control panel too
         for rid, _p in [("sdrplay", PAN)] + list(PANS.items()):
             if rid not in self.panel_radios:
                 _p.stop()
-        SLICES.stop()                                      # the radio can only do one job: close the panadapter first
+        if self.slice_radios:
+            self.sync_slices(c["channels"])                # starts the slices preview if it is not running, or follows the slots
+            if not SLICES.running:
+                raise ValueError(SLICES.error or "The radio could not be opened.")
+        else:
+            SLICES.stop()
         GPSMON.release()                                   # the logger needs the GPS port to itself
-        if had_view:
-            time.sleep(1.2)                                # give the radio a moment to settle: a streaming Hermes ignores other programs
         c = self.cfg
         spec = self.gps_spec()
         chans = self.clean_channels(c["channels"])
@@ -563,8 +588,9 @@ class App:
         kw = {}
         if C.IS_WIN:
             kw["creationflags"] = 0x08000000        # CREATE_NO_WINDOW
-        if self.panel_radios:
-            kw["env"] = dict(os.environ, NT_PANEL="http://127.0.0.1:%d" % self.port)       # the logger reads those radios from the live view
+        if self.panel_radios or self.slice_radios:
+            kw["env"] = dict(os.environ, NT_PANEL="http://127.0.0.1:%d" % self.port,
+                             NT_PANEL_RADIOS=",".join(sorted(self.panel_radios | self.slice_radios)))       # the logger reads those radios from the live views
         self.proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, cwd=HERE, **kw)
         # wait for it to come up (or die with a message)
         t0 = time.time()
@@ -1370,7 +1396,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/slices/audio":
                 ch = int((q.get("ch") or ["0"])[0] or 0)
                 after = int((q.get("after") or ["0"])[0] or 0)
-                if APP.running():
+                if APP.running() and not SLICES.running:
                     try:
                         data, hd = APP.logger_raw("/slice_audio?ch=%d&after=%d" % (ch, after), timeout=1.0)
                     except Exception:
@@ -1382,7 +1408,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, data, "application/octet-stream",
                                   {"X-Seq": str(last), "X-Rate": str(hl2_audio.AUDIO_RATE)})
             if path == "/api/slices":
-                if APP.running():                      # logging: the logger supplies every channel's picture
+                if APP.running() and not SLICES.running:                      # logging: the logger supplies every channel's picture (3.0.0f: not when the control panel keeps the radios open)
                     try:
                         j = APP.logger_call("/slices", timeout=1.0)
                     except Exception:
@@ -1563,6 +1589,17 @@ class Handler(BaseHTTPRequestHandler):
             _pan = pan_for(b.get("radio"))
             _pan.start(b, bool(APP.cfg.get("practice")))
             return {"ok": True, "radio": _pan.name}
+        if path == "/api/slices/latest":          # 3.0.0f: the logger asks for the newest readings of the Hermes / ANAN / CAT channels
+            if not SLICES.running:
+                raise ValueError("The live view for these radios is not running.")
+            res = SLICES.latest_for(str(b.get("radio") or ""), b.get("channels") or [])
+            out = []
+            for lv, t, fr in res:
+                it = {"level": lv, "t": t}
+                if fr:
+                    it.update(lo=float(fr[0]), rate=int(fr[1]), spec=base64.b64encode(np.asarray(fr[2], np.float32).tobytes()).decode())
+                out.append(it)
+            return {"ok": True, "results": out, "health": SLICES.health, "note": ""}
         if path == "/api/radio/measure":          # 3.0.0d: the logger asks the live view's radio for a channel's level (it never opens the radio itself)
             _pan = pan_for(b.get("radio"))
             r = _pan.measure(float(b["freq_hz"]), float(b["bw_hz"]))
@@ -1640,7 +1677,7 @@ class Handler(BaseHTTPRequestHandler):
                 APP.update_cfg({"hl2_ip": found[0]["ip"]})
             return {"ok": True, "found": found}
         if path == "/api/slices/start":
-            if APP.running() or APP.starting:
+            if (APP.running() or APP.starting) and not SLICES.running:
                 raise ValueError("Logging is running or starting, so the slots are shown from the logger.")
             if SLICES.running and not b.get("force"):          # another browser tab already started it
                 return {"ok": True, "radio": SLICES.name}
@@ -1685,7 +1722,7 @@ class Handler(BaseHTTPRequestHandler):
             return {"ok": True, "tune": v}
         if path == "/api/slices/listen":
             ch = int(b.get("channel", 0))
-            if APP.running():
+            if APP.running() and not SLICES.running:
                 APP.logger_call("/slice_listen", b, timeout=3)
             else:
                 if not SLICES.running:
@@ -1706,7 +1743,7 @@ class Handler(BaseHTTPRequestHandler):
                 cur = False
             return {"ok": True, "mute": cur}
         if path == "/api/slices/radio_mute":
-            if APP.running():
+            if APP.running() and not SLICES.running:
                 APP.logger_call("/slice_radio_mute", b, timeout=5)
             else:
                 if not SLICES.running:
@@ -1715,7 +1752,7 @@ class Handler(BaseHTTPRequestHandler):
                 hl2_audio.SND.radio_mute(SLICES.pos(int(b.get("channel", 0))), bool(b.get("on")))
             return {"ok": True}
         if path == "/api/slices/sound_mode":
-            if APP.running():
+            if APP.running() and not SLICES.running:
                 APP.logger_call("/slice_mode", b, timeout=3)
             else:
                 import hl2_audio
@@ -1723,7 +1760,7 @@ class Handler(BaseHTTPRequestHandler):
             return {"ok": True}
         if path == "/api/slices/rec":
             ch = int(b.get("channel", 0))
-            if APP.running():
+            if APP.running() and not SLICES.running:
                 j = APP.logger_call("/slice_rec", b, timeout=3)
                 return {"ok": True, "file": (j or {}).get("file", "")}
             if not SLICES.running:
@@ -1762,6 +1799,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("That change needs the %s, which was not in use when this drive started. "
                                      "Stop logging, then start again." %
                                      ("Hermes Lite 2" if missing[0] == "hl2" else ("RTL-SDR %s" % missing[0][-1]) if missing[0] in RTL_IDS else "SDRplay"))
+                if SLICES.running:
+                    APP.sync_slices(APP.cfg["channels"])                      # 3.0.0f: the control panel's live view follows the slots too
                 APP.logger_call("/set", {"channels": chans, "spacing_ft": float(APP.cfg["spacing_ft"]),
                                          "sample_mode": APP.cfg.get("sample_mode", "distance"),
                                          "interval_s": float(APP.cfg.get("interval_s", 5))}, timeout=3)

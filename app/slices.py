@@ -44,10 +44,12 @@ class SlicePreview:
         self.cfg = {}
         self.warn = {}
         self.warn_base = {}
+        self.latest = {}                  # 3.0.0f: (radio, Hz) -> (level, time, frame): what the logger reads while logging
 
     def start(self, practice, channels, hl2_ip="", hl2_rate=96000, gain=None):
         import nt_logger as RL
         self.stop()
+        self.latest = {}
         gain = gain or {}
         settings = {"channels": channels, "if_gain_db": gain.get("if_gain_db", 40),
                     "rf_gain_state": gain.get("rf_gain_state", 0), "hl2_gain_db": gain.get("hl2_gain_db", 15), "view_speed": gain.get("view_speed", "normal"),
@@ -130,6 +132,7 @@ class SlicePreview:
                 elif getattr(sdr, "multi", False):
                     res = sdr.measure_all([c for _, c in act], cfg)
                     for (k, c), (_lv, _t, fr) in zip(act, res):
+                        self.latest[(str(c.get("radio") or ""), int(round(c["mhz"] * 1e6)))] = (_lv, _t, fr)
                         if fr:
                             RL.publish_spectrum(fr[0], fr[1], fr[2], c["mhz"] * 1e6, c["bw_khz"] * 1e3, fr[3], RL.slot_idx(c, k), c.get("radio", ""))
                         elif _lv == _lv and str(c.get("radio", "")).startswith("cat"):        # a CAT radio: a flat line at its meter level
@@ -162,6 +165,16 @@ class SlicePreview:
             except Exception:
                 pass
 
+
+    def latest_for(self, radio, chans, max_age=3.0):
+        """The newest reading of each of these channels ({"mhz","bw_khz"}) on this radio: [(level, time, frame or None)]. A reading older than max_age is not given."""
+        out, now = [], time.time()
+        for c in chans:
+            lv, t, fr = self.latest.get((str(radio), int(round(float(c["mhz"]) * 1e6))), (float("nan"), now, None))
+            if now - t > max_age:
+                lv, fr = float("nan"), None
+            out.append((lv, t, fr))
+        return out
 
     def pos(self, slot):
         """Where panel slot `slot` (0 to 3) sits in the radio's channel list (the sound engine counts positions). Falls back to
