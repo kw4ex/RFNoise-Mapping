@@ -182,6 +182,8 @@ body.car #barHw .hwx{display:none !important}
 @keyframes alflash{to{background:#7a0f08}}
 #cTrack{padding:10px 12px}
 #cTrack .trh{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-bottom:6px;font-size:13.5px}
+/* 3.0.0j: a map keeps its own layers inside itself, so it can never show through a window opened over it (Hardware, Settings...) */
+.leaflet-container{isolation:isolate;z-index:0}
 #liveMap{height:330px;border-radius:8px;border:1px solid var(--line)}
 body.car{font-size:17px}
 body.car header,body.car main>section.card:not(#cTrack):not(#cMeters),body.car #staleBanner,body.car #warnBanner,body.car #blockBanner,body.car .jump,body.car .carhide{display:none !important}
@@ -1315,7 +1317,7 @@ async function findHl2(){
 function hl2GainReset(){ $("hl2g").value=15; gainChanged("hl2"); }
 
 /* ---------- slots: four live panadapters ---------- */
-const PAGE_VER="3.0.0i";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
+const PAGE_VER="3.0.0j";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
 
 /* ----- sound settings (2.0.0a): AGC-off volume, AGC strength, AGC recovery speed ----- */
 let AUDIO_T=null, audioTimer=0;
