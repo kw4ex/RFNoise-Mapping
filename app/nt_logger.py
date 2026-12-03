@@ -306,6 +306,42 @@ class NmeaGps(threading.Thread):
                             s.close()
                     except Exception:
                         pass
+        elif kind == "udp":
+            # 3.0.0r: the GPS app sends its sentences to THIS computer (a "UDP client" in the app, pointed at this computer's address
+            # and this port). We only listen.
+            port = int(rest or 11123)
+            while not self._halt.is_set():
+                s = None
+                try:
+                    self.status = "listening for the GPS app on UDP port %d (nothing has arrived yet)" % port
+                    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                    s.bind(("", port))
+                    s.settimeout(1.0)
+                    self._sock = s
+                    first = True
+                    while not self._halt.is_set():
+                        try:
+                            data, addr = s.recvfrom(4096)
+                        except socket.timeout:
+                            continue
+                        if first:
+                            self.status = "receiving from %s on UDP port %d" % (addr[0], port)
+                            first = False
+                        for line in data.decode("ascii", "ignore").splitlines():
+                            line = line.strip()
+                            if line:
+                                yield line
+                except OSError as e:
+                    if self._halt.is_set():
+                        break
+                    self.status = "cannot listen on UDP port %d (%s); is another program using it? Retrying" % (port, e)
+                    time.sleep(2)
+                finally:
+                    try:
+                        if s is not None:
+                            s.close()
+                    except Exception:
+                        pass
         elif kind == "serial":
             port, _, baud = rest.partition(":")
             baud = int(baud) if baud else 9600

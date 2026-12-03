@@ -868,9 +868,11 @@ body.only-slot #pracBanner{display:none !important}
    <b>Where does the position come from?</b>
    <div class="chk"><input type="radio" name="gpsm" value="iphone" id="gm1"><label for="gm1"><b>iPhone</b> (a GPS app that shares its position, such as NMEA Gps or GPS2IP)</label></div>
    <div id="fIphone" class="row">
-     <div><label>iPhone address</label><br><input type="text" id="gHost" size="16"></div>
+     <div><label>How the app connects</label><br><select id="gProto" onchange="showGpsFields()" title="TCP: this program connects to the app on the phone (GPS2IP, GPS Metrics, NMEA Gps). UDP: the app sends its position to this computer (NMEA Send Location)."><option value="tcp">This program connects to the phone (TCP)</option><option value="udp">The phone sends to this computer (UDP)</option></select></div>
+     <div id="gHostBox"><label>iPhone address</label><br><input type="text" id="gHost" size="16"></div>
      <div><label>Port</label><br><input type="number" id="gPort"></div>
    </div>
+   <div id="fUdpHelp" class="mut" style="display:none;margin:4px 0"><b>Type these two into the GPS app</b> (its server or &ldquo;UDP client&rdquo; address): this computer's address <b id="gIps">(shown once the program is listening)</b> and the port above. This program only listens. The first time, Windows or macOS may ask whether to allow it on the network: choose Allow.</div>
    <div id="fIphoneTest" class="row" style="margin-top:6px;align-items:center"><button class="sm pri" id="btnFindIph" onclick="findIphone()" title="Connects to the iPhone's GPS app, listens to it for a few seconds and tells you what it found. If the address is wrong it looks for the iPhone on your network.">Find my iPhone / test connection</button> <span class="mut">Takes up to 20 seconds.</span></div>
    <div id="iphOut" style="margin:6px 0;font-size:15px;line-height:1.45"></div>
    <div class="mut" id="fIphoneHelp">Turn on the iPhone's Personal Hotspot, join this computer to it, open your GPS app (NMEA Gps, GPS2IP...) and switch its network sharing on. Type the iPhone's hotspot address here (usually 172.20.10.1, not 127.0.0.1) and the port the app shows.</div>
@@ -1324,7 +1326,7 @@ async function findHl2(){
 function hl2GainReset(){ $("hl2g").value=15; gainChanged("hl2"); }
 
 /* ---------- slots: four live panadapters ---------- */
-const PAGE_VER="3.0.0q";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
+const PAGE_VER="3.0.0r";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
 
 /* ----- sound settings (2.0.0a): AGC-off volume, AGC strength, AGC recovery speed ----- */
 let AUDIO_T=null, audioTimer=0;
@@ -2137,7 +2139,7 @@ async function viewSpeed(v){ SL.speed=v; try{ await api("/api/slices/speed",{spe
 function fillForm(cfg){
   $("route").value=cfg.route_name||""; $("practice").checked=!!cfg.practice;
   (document.querySelector(`input[name=gpsm][value=${cfg.gps_mode}]`)||document.querySelector("input[name=gpsm][value=usb]")).checked=true;
-  $("gHost").value=cfg.gps_host; $("gPort").value=cfg.gps_port; $("gBaud").value=cfg.gps_baud;
+  $("gHost").value=cfg.gps_host; $("gPort").value=cfg.gps_port; $("gProto").value=(cfg.gps_proto==="udp"?"udp":"tcp"); $("gBaud").value=cfg.gps_baud;
   $("autoMap").checked=!!cfg.auto_map; $("apOn").checked=!!cfg.auto_pause; $("apSec").value=cfg.auto_pause_s||10; $("spacing").value=cfg.spacing_ft; $("interval").value=cfg.interval_s||5; (document.querySelector(`input[name=smode][value=${cfg.sample_mode==="time"?"time":"distance"}]`)).checked=true; spacingNote(); $("ifgr").value=cfg.if_gain_db; $("rfgr").value=cfg.rf_gain_state; gainSync();
   $("useSdr").checked=(cfg.use_sdrplay!==false); $("useHl2").checked=!!cfg.use_hl2; $("useRtl").checked=!!cfg.use_rtl; $("useAnan").checked=!!cfg.use_anan; CAT=Array.isArray(cfg.cat_radios)?cfg.cat_radios.slice(0,4):[]; if(typeof catRender==="function"&&CATM.length){ catRender(); } SL.rtlGain=Object.assign({},cfg.rtl_gain_db||{}); $("hl2ip").value=cfg.hl2_ip||""; $("brSel").value=(cfg.browser==="default"?"default":"chrome"); $("hl2rate").value=String(cfg.hl2_rate||96000); $("hl2g").value=(cfg.hl2_gain_db===undefined?15:cfg.hl2_gain_db);
   let h="<tr><th>Slot</th><th title='Type a frequency here and its slot panel below changes at once'>MHz</th><th title='The signal power inside this width is what is logged and mapped'>Measure width (kHz)</th><th title='LSB measures below the frequency, USB above, the others both sides'>Mode</th><th>Calibration (dB)</th><th class=radcol title='Which radio measures this slot. Auto: the Hermes Lite 2 takes what it can hear; the SDRplay takes the rest.'>Radio</th><th>Level now (dB, S-units)</th><th title='The time of the last reading saved to the drive. While you are not logging it shows that the slot is live.'>Last reading</th></tr>";
@@ -2149,7 +2151,7 @@ function readForm(){
   const m=[...document.querySelectorAll(".cm")],b=[...document.querySelectorAll(".cb")],c=[...document.querySelectorAll(".cc")],rr=[...document.querySelectorAll(".cr")],md=[...document.querySelectorAll(".cmd")];
   return {route_name:$("route").value.trim(), practice:$("practice").checked,
     gps_mode:(document.querySelector("input[name=gpsm]:checked")||{value:"usb"}).value, gps_host:$("gHost").value.trim(),
-    gps_port:+$("gPort").value||11123, gps_serial:$("gSerial").value, gps_baud:+$("gBaud").value,
+    gps_port:+$("gPort").value||11123, gps_proto:$("gProto").value, gps_serial:$("gSerial").value, gps_baud:+$("gBaud").value,
     auto_map:$("autoMap").checked, auto_pause:$("apOn").checked, auto_pause_s:Math.min(600,Math.max(3,+$("apSec").value||10)), spacing_ft:+$("spacing").value||10, sample_mode:smode(), interval_s:+$("interval").value||5, if_gain_db:+$("ifgr").value||40, rf_gain_state:+$("rfgr").value||0,
     use_sdrplay:useSdr(), use_hl2:useHl2(), use_rtl:useRtl(), use_anan:useAnan(), use_cat:CAT.some(c=>c.model), cat_radios:CAT.filter(c=>c.model), hl2_ip:$("hl2ip").value.trim(), hl2_rate:+$("hl2rate").value||96000, hl2_gain_db:Math.round(+$("hl2g").value||0),
     radio_cal:RADCAL,
@@ -2160,7 +2162,9 @@ function showGpsFields(){
   $("gpsBox").style.opacity=prac?.4:1;
   $("fIphone").style.display=mode==="iphone"?"flex":"none"; $("fIphoneHelp").style.display=mode==="iphone"?"block":"none";
   $("fUsb").style.display=mode==="usb"?"flex":"none";
-  $("fIphoneTest").style.display=mode==="iphone"?"flex":"none"; $("iphOut").style.display=mode==="iphone"?"block":"none";
+  { const udp=mode==="iphone"&&$("gProto").value==="udp";
+    $("gHostBox").style.display=udp?"none":""; $("fUdpHelp").style.display=udp?"block":"none"; $("fIphoneHelp").style.display=(mode==="iphone"&&!udp)?"block":"none";
+    $("fIphoneTest").style.display=(mode==="iphone"&&!udp)?"flex":"none"; $("iphOut").style.display=(mode==="iphone"&&!udp)?"block":"none"; }
 }
 function fillPorts(ports,sel){
   const s=$("gSerial"); s.innerHTML=ports.length?ports.map(p=>`<option ${p===sel?"selected":""}>${esc(p)}</option>`).join(""):"<option value=''>(none found)</option>";
@@ -2259,7 +2263,7 @@ async function refreshLive(){
   { const bs=$("barStat"); if(!lg) bs.innerHTML=""; else { const paused=st&&st.settings&&st.settings.paused, ap=st&&st.auto_paused;
       bs.innerHTML=(paused?"&#9208; PAUSED":(ap?"&#9208; Paused (stopped)":'<span style="color:#c0392b">&#9679;</span> Recording'))+(st&&st.rows!=null?" &middot; "+st.rows+" dots":"")+(st&&st.speed_mph!=null?" &middot; "+Math.round(st.speed_mph)+" mph":""); } }
   PAN.logging=lg; if(!PAN.on) $("bPanStart").innerHTML=lg?"&#9654; Watch a band while logging":"&#9654; Start panadapter";
-  document.querySelectorAll("input[name=gpsm],#gHost,#gPort,#gSerial,#gBaud").forEach(e=>e.disabled=lg);
+  document.querySelectorAll("input[name=gpsm],#gProto,#gHost,#gPort,#gSerial,#gBaud").forEach(e=>e.disabled=lg);
   $("liveBox").style.display=lg?"block":"none";
   if(lg&&st){
     const g=st.gps_status||"", good=/fix OK|simulated/i.test(g);
@@ -3159,6 +3163,7 @@ function hwSlotsLine(){
     if(!on){ MT[i].v=null; meterDraw(i); } } }
 function gpsShow(g){
   window.__lastGps=g; try{ trMe(g); }catch(e){}
+  try{ if(g.ips&&g.ips.length) $("gIps").textContent=g.ips.join("  or  "); }catch(e){}
   const st=g.state, fix=st==="fix", few=fix&&g.sats!=null&&g.sats<4;
   let t="–", c=" ";
   if(fix){ t="Fix · "+(g.sats!=null?g.sats+" sats":"sats ?"); c=g.lat.toFixed(5)+", "+g.lon.toFixed(5); }
@@ -3378,7 +3383,7 @@ function hwReady(){ const out=[], add=(l,t)=>out.push([l,t]), prac=$("practice")
   const bad=out.filter(x=>x[0]==="r").length, warn=out.filter(x=>x[0]==="w").length, ic={g:"&#10004;",w:"&#9888;",r:"&#10008;"};
   $("hwReadyOut").innerHTML='<div class="hwready '+(bad?"bad":(warn?"warn":"good"))+'"><b>'+(bad?"Not ready yet: "+bad+" thing"+(bad===1?"":"s")+" to fix.":(warn?"Ready, with "+warn+" thing"+(warn===1?"":"s")+" to look at.":"Ready to drive."))+'</b>'+out.map(x=>'<div class="hwr '+x[0]+'">'+ic[x[0]]+' '+esc(x[1])+'</div>').join("")+'</div>'; }
 /* saved setups (stored with the program's settings, so they survive a restart) */
-const HWP_KEYS=["use_sdrplay","use_hl2","use_rtl","use_anan","use_cat","cat_radios","hl2_ip","hl2_rate","hl2_gain_db","gps_mode","gps_host","gps_port","gps_serial","gps_baud","channels","anan_ip"];
+const HWP_KEYS=["use_sdrplay","use_hl2","use_rtl","use_anan","use_cat","cat_radios","hl2_ip","hl2_rate","hl2_gain_db","gps_mode","gps_host","gps_port","gps_proto","gps_serial","gps_baud","channels","anan_ip"];
 function hwProfList(){ return (S&&S.cfg&&Array.isArray(S.cfg.hw_profiles))?S.cfg.hw_profiles:[]; }
 function hwProfFill(sel){ const L=hwProfList(), el=$("hwProf"); if(!el) return; const keep=sel!==undefined?sel:el.value;
   el.innerHTML='<option value="">(none saved)</option>'.replace("(none saved)",L.length?"(choose a setup)":"(none saved yet)")+L.map((p,i)=>'<option value="'+i+'">'+esc(p.name)+'</option>').join(""); el.value=keep; if(el.value!==keep) el.value=""; hwProfSel(); }

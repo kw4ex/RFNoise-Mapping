@@ -57,6 +57,7 @@ DEFAULT_CONFIG = {
     "gps_mode": "iphone",            # iphone | usb
     "gps_host": "172.20.10.1",       # the iPhone's usual address on its own Personal Hotspot
     "gps_port": 11123,               # GPS2IP's usual port
+    "gps_proto": "tcp",              # tcp: the program connects to the phone | udp: the phone sends to this computer
     "gps_serial": "",
     "gps_baud": 9600,
     "auto_map": True,
@@ -399,6 +400,8 @@ class App:
             if not c["gps_serial"]:
                 raise ValueError("Pick the USB GPS port first (or choose iPhone / Practice mode).")
             return f"serial:{c['gps_serial']}:{int(c['gps_baud'])}"
+        if c.get("gps_proto") == "udp":                       # 3.0.0r: the phone's app sends to this computer; no phone address needed
+            return f"udp:{int(c['gps_port'])}"
         if not c["gps_host"]:
             raise ValueError("Type the iPhone address (on the hotspot it is usually 172.20.10.1) and the port shown in the GPS app.")
         return f"tcp:{c['gps_host']}:{int(c['gps_port'])}"
@@ -1228,6 +1231,17 @@ class GpsMonitor:
         status = getattr(g, "status", "")
         extra = {"types": dict(getattr(g, "types", {}) or {}), "recent": list(getattr(g, "recent", []) or []),
                  "rmc_a": getattr(g, "rmc_a", 0), "rmc_v": getattr(g, "rmc_v", 0)}
+        if str(spec).startswith("udp:"):                                  # the app needs THIS computer's address and the port
+            extra["udp_port"] = int(str(spec).split(":")[1])
+            now = time.time()
+            if now - getattr(self, "_ips_t", 0) > 30:
+                try:
+                    import gps_detect
+                    self._ips = gps_detect._local_ips()
+                except Exception:
+                    self._ips = []
+                self._ips_t = now
+            extra["ips"] = list(getattr(self, "_ips", []))
         if getattr(g, "lines", 0) and fix is not None and time.time() - fix.t_rx >= 5:
             status = RL.gps_stale_message(time.time() - fix.t_rx, g.update_interval() if hasattr(g, "update_interval") else None)
         elif getattr(g, "lines", 0) and fix is None and getattr(g, "rmc_a", 0) == 0 and getattr(g, "rmc_v", 0) > 0:

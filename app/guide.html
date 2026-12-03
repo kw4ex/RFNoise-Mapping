@@ -56,8 +56,8 @@ th{background:#f0f3f7}
 <h2 id="install">2. Download and install</h2>
 <p>RFI Trail comes as <b>one download for each kind of computer</b>. Each one is a zip file with a short <span class="k">START_HERE.txt</span> inside. No account is needed, and nothing is sent anywhere.</p>
 <ul>
- <li><b>Mac:</b> <span class="k">RFI_Trail_Mac_v3.0.0q.zip</span> (the folder of the same name is the unzipped copy)</li>
- <li><b>Windows 10 / 11:</b> <span class="k">RFI_Trail_Windows_v3.0.0q.zip</span></li>
+ <li><b>Mac:</b> <span class="k">RFI_Trail_Mac_v3.0.0r.zip</span> (the folder of the same name is the unzipped copy)</li>
+ <li><b>Windows 10 / 11:</b> <span class="k">RFI_Trail_Windows_v3.0.0r.zip</span></li>
 </ul>
 <div class="box tip">The installer works as an <b>update</b> too: run the newer package's installer and it replaces the program and keeps your drives, maps, recordings and settings.</div>
 
@@ -130,6 +130,7 @@ If you do not see <b>Open Anyway</b>, double-click the installer once more, clic
  <li>The app shows an <b>address</b> and a <b>port</b>. In RFI Trail choose <b>iPhone</b> and type them in. (<code>172.20.10.1</code> and <code>11123</code> are the usual values.)</li>
  <li>Press <span class="btn">Settings&hellip;</span> then <span class="btn">Health check</span> (near the bottom of the window), tick <b>Also listen to the GPS</b>, and look for a green &#10003; with your position.</li>
 </ol>
+<div class="box"><b>A phone app that sends to the computer (UDP).</b> Some free apps (for example <b>NMEA Send Location</b>) do not wait for the program to connect: they send their position to an address you type into the app. For these, under <b>iPhone</b> set <b>How the app connects</b> to <b>The phone sends to this computer (UDP)</b>. The program shows this computer's address and the port (11123 is fine). Type both into the app as its server (UDP client) address and set its rate to 1 second. Windows or macOS may ask once whether to allow the program on the network: choose <b>Allow</b>. If the position never arrives on Windows, run <span class="k">Allow_ANAN_Firewall.bat</span> once.</div>
 <div class="box">The iPhone updates once per second. At 45&nbsp;mph that is about 66&nbsp;ft between true GPS fixes, so the program slides the position forward along your direction of travel. This works well on straight roads and is less exact in sharp turns.</div>
 <h3>Option B: USB GPS</h3>
 <ol>
