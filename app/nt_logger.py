@@ -225,6 +225,17 @@ def nmea_to_degrees(value, hemi):
     return -d if hemi in ("S", "W") else d
 
 
+def gps_stale_message(age_s, interval_s):
+    """3.0.0q: what to tell the person when no new position has come for a few seconds. If the app really only sends a position every
+    N seconds (an app setting, or the phone being still), say so: that is not a dropout, and a drive needs about one a second."""
+    if interval_s is not None and interval_s >= 4.0:
+        return ("The GPS app only sends a new position about every %d seconds, so the position looks stopped in between (it stopped %d s ago). "
+                "That is too slow for a drive. In the GPS app set its update rate (interval) to 1 second. Some apps also send more often once "
+                "the phone is moving." % (round(interval_s), int(age_s)))
+    return ("Connected to the GPS app, but its position stopped updating %d s ago. Check the phone: Location Services on, "
+            "the app set to 'While Using' with Precise Location, and the app open on screen." % int(age_s))
+
+
 class NmeaGps(threading.Thread):
     """
     Background thread. Reads NMEA text lines from either
@@ -242,6 +253,7 @@ class NmeaGps(threading.Thread):
         self.status = "starting"
         self.lines = 0
         self.rmc_a = self.rmc_v = 0          # how many RMC sentences said "valid" / "no fix"
+        self.upd = []                        # 3.0.0q: when the app delivered each new position (a set of sentences counts once)
         self._spd = 0.0                      # 3.0.0p: the newest speed (m/s) and course the app told us, from RMC or VTG
         self._crs = 0.0
         self.types = {}                      # sentence type -> count, to show what the GPS app really sends
@@ -325,8 +337,23 @@ class NmeaGps(threading.Thread):
             return False
         with self.lock:
             self.fix = Fix(lat, lon, self._spd, self._crs, time.time(), self.sats, self.hdop)
+        self._note_update()
         self.status = "fix OK"
         return True
+
+    def _note_update(self):
+        """3.0.0q: remember when a NEW position arrived. The sentences of one set (RMC, GGA, GLL...) come together and count once."""
+        t = time.time()
+        if not self.upd or t - self.upd[-1] > 1.0:
+            self.upd = (self.upd + [t])[-8:]
+
+    def update_interval(self):
+        """Seconds between the app's position updates (the middle of the last few), or None until three have arrived."""
+        u = list(self.upd)
+        if len(u) < 3:
+            return None
+        g = sorted(b - a for a, b in zip(u, u[1:]))
+        return g[len(g) // 2]
 
     def run(self):
         for line in self._lines():
@@ -362,6 +389,7 @@ class NmeaGps(threading.Thread):
                         with self.lock:
                             self.fix = Fix(lat, lon, spd, crs, time.time(),
                                            self.sats, self.hdop)
+                        self._note_update()
                         self.status = "fix OK"
                     else:
                         self.status = "the GPS app sends 'valid' sentences with no position in them (the phone has no location yet)"

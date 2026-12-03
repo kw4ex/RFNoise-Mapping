@@ -1229,8 +1229,7 @@ class GpsMonitor:
         extra = {"types": dict(getattr(g, "types", {}) or {}), "recent": list(getattr(g, "recent", []) or []),
                  "rmc_a": getattr(g, "rmc_a", 0), "rmc_v": getattr(g, "rmc_v", 0)}
         if getattr(g, "lines", 0) and fix is not None and time.time() - fix.t_rx >= 5:
-            status = ("Connected to the GPS app, but its position stopped updating %d s ago. Check the phone: Location Services on, "
-                      "the app set to 'While Using' with Precise Location, and the app open on screen." % int(time.time() - fix.t_rx))
+            status = RL.gps_stale_message(time.time() - fix.t_rx, g.update_interval() if hasattr(g, "update_interval") else None)
         elif getattr(g, "lines", 0) and fix is None and getattr(g, "rmc_a", 0) == 0 and getattr(g, "rmc_v", 0) > 0:
             status = ("Connected to the GPS app, but the phone has no position fix. The satellite count shown is only what the app reports. "
                       "Check Location Services on the phone and take it where it can see the sky.")
