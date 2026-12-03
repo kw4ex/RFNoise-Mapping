@@ -56,7 +56,9 @@ try:
         assert pg.evaluate("getComputedStyle(document.getElementById('gHostBox')).display") == "none"
         assert pg.evaluate("getComputedStyle(document.getElementById('fUdpHelp')).display") != "none"
         assert pg.evaluate("getComputedStyle(document.getElementById('fIphoneTest')).display") == "none"          # that button is for the TCP kind
-        pg.evaluate("api('/api/config', readForm())"); time.sleep(0.5)
+        # the choice must save by itself when it changes (no other button pressed)
+        pg.evaluate("document.getElementById('practice').dispatchEvent(new Event('change',{bubbles:true}))"); time.sleep(1.0)      # Practice mode off (saves by itself)
+        pg.evaluate("(()=>{ for(const id of ['gProto','gPort']) document.getElementById(id).dispatchEvent(new Event('change',{bubbles:true})); })()"); time.sleep(1.0)
         r = pg.evaluate("api('/api/gps')"); time.sleep(0.5)
         for i in range(8):
             tx.sendto(sent("GPRMC,160214.928,A,3413.984,N,08400.686,W,2.0,45.0,021226,,,A").encode(), ("127.0.0.1", up)); time.sleep(0.3)
