@@ -830,29 +830,36 @@ body.only-slot #pracBanner{display:none !important}
    <label class="chk"><input type="checkbox" id="useHl2" onchange="radioChanged()"> <span><b>Hermes Lite 2</b> (network cable)<br><span class="mut">Several receivers at once: its frequencies are all read at the same instant. HF only (about 0.1&ndash;38&nbsp;MHz).</span></span></label>
    <label class="chk"><input type="checkbox" id="useAnan" onchange="radioChanged()"> <span><b>ANAN</b> (Apache Labs / OpenHPSDR Protocol 2, network cable) <span class="mut">&mdash; new, testing</span><br><span class="mut">Four receivers read at the same instant, like the Hermes Lite 2. Close Thetis first (one program at a time). Levels are shown in dBFS, not yet calibrated to dBm. Run Tools\Allow_ANAN_Firewall.bat once on Windows.</span></span></label>
    <label class="chk"><input type="checkbox" id="useRtl" onchange="radioChanged()"> <span><b>RTL-SDR dongles</b> (USB, up to four) <span class="mut">&mdash; press Check my dongle if it is not found</span><br><span class="mut">Low price. Each dongle is one receiver and works on its own, so several dongles read at the same time. Pick <b>RTL-SDR 1</b> to <b>4</b> in any slot's Radio chooser.</span></span></label>
+  </div>
+   <div class="hwhidenote" id="hwHideNote" style="display:none"></div>
+  <div id="hl2Box" class="hwtile" style="margin-top:10px;display:none">
+   <b>Network radios: Hermes Lite 2 and ANAN</b> <span class="mut">&mdash; these settings are shared by both</span>
+   <div class="row" style="margin-top:6px;align-items:flex-end">
+    <div><label>Detail per frequency</label><br><select id="hl2rate" title="How much data the radio sends over the network. A lower number sends less. On Wi-Fi use 48 kHz." onchange="radioChanged()"><option value="48000">48 kHz (best for Wi-Fi)</option><option value="96000" selected>96 kHz (recommended with a cable)</option><option value="192000">192 kHz</option><option value="384000">384 kHz</option></select></div>
+    <div><label>Radio's address</label><br><input type="text" id="hl2ip" size="16" placeholder="(leave empty to search)" onchange="radioChanged()"></div>
+    <div><button class="sm" id="btnFindHl2" onclick="findHl2()">Find my radio</button></div>
+   </div>
+   <div class="mut" style="margin-top:4px"><b>Seeing &ldquo;the network is dropping packets&rdquo;?</b> Choose <b>48 kHz</b> (half the data), or use a network cable instead of Wi-Fi.</div>
+   <div class="mut" id="hl2Msg" style="margin-top:4px"></div>
+  <div id="hl2Help" class="mut" style="display:none;margin-top:4px">Plug the radio's network cable into this computer (or the adapter), switch the radio on, wait about 20 seconds, then press <b>Find my radio</b>. If it is not found, type its address (a number like 192.168.1.50 or 169.254.x.x) in the box. Close Thetis, SDR Console or any other program that uses the radio first.</div>
+  </div>
+  <div id="hwRtlBox" class="hwtile" style="margin-top:10px">
+   <b>RTL-SDR dongles: tools</b> <span class="mut">&mdash; use these if a dongle is not found</span>
    <div style="margin:4px 0 6px 24px"><button class="sm" id="btnRtl" onclick="rtlCheck()" title="Looks for the dongle on the USB ports, checks the drivers, tests it, and tells you in plain words what to do">Check my dongle</button>
     <button class="sm" id="btnRtlInst" onclick="rtlFix('install_drivers')" title="Adds the RTL-SDR drivers now (a few minutes). You can do this any time, also after RFI Trail is installed.">Install the RTL-SDR drivers</button>
     <button class="sm" id="btnRtlW" onclick="rtlWatch()" title="Unplug the dongle, wait 5 seconds, plug it in again: this shows live whether the Mac sees it">Watch the USB ports</button>
     <div id="rtlOut" class="sm" style="margin-top:4px"></div></div>
+  <div id="rtlBox" class="row" style="margin-top:8px;display:none;align-items:flex-end">
+   <div><button class="sm" id="btnFindRtl" onclick="findRtl()">Find my dongles</button></div>
+   <div class="mut" id="rtlMsg" style="flex:1 1 320px">Plug the dongles in (a powered USB hub is best for more than one), then press the button. <b>RTL-SDR 1</b> is the first dongle in the list, <b>2</b> the second, and so on. Dongles are listed by serial number so they stay in the same order.</div>
   </div>
-   <div class="hwhidenote" id="hwHideNote" style="display:none"></div>
+  </div>
   <div id="hwFlexBox" class="hwtile">
     <b>FlexRadio 6000 / 8000</b> (network cable) <span class="mut">&mdash; no tick box: press <b>Add a FlexRadio</b>. Found on the network like the ANAN, and each slot can have its own receiver. Then pick it in a slot's Radio menu.</span>
     <div class="mut" style="margin:4px 0"><b>Control</b> lets the program tune the radio for each slot and give it its own picture. <b>Follow</b> never changes the radio: you tune it and the slot checks it is on the slot's frequency.</div>
     <div id="flexList"></div>
     <div class="row" style="margin-top:6px"><button class="pri" id="flexAddBtn" onclick="catAddFlex()">Add a FlexRadio</button> <span class="mut" id="flexMsg"></span></div>
    </div>
-  <div id="hl2Box" class="row" style="margin-top:8px;display:none;align-items:flex-end">
-   <div><label>Radio's address</label><br><input type="text" id="hl2ip" size="16" placeholder="(leave empty to search)" onchange="radioChanged()"></div>
-   <div><button class="sm" id="btnFindHl2" onclick="findHl2()">Find my radio</button></div>
-   <div><label>Detail per frequency</label><br><select id="hl2rate" title="Also used by the ANAN. A lower number sends less data over the network: use 48 kHz on Wi-Fi." onchange="radioChanged()"><option value="48000">48 kHz</option><option value="96000" selected>96 kHz (recommended)</option><option value="192000">192 kHz</option><option value="384000">384 kHz</option></select></div>
-   <div class="mut" id="hl2Msg" style="flex:1 1 260px"></div>
-  </div>
-  <div id="rtlBox" class="row" style="margin-top:8px;display:none;align-items:flex-end">
-   <div><button class="sm" id="btnFindRtl" onclick="findRtl()">Find my dongles</button></div>
-   <div class="mut" id="rtlMsg" style="flex:1 1 320px">Plug the dongles in (a powered USB hub is best for more than one), then press the button. <b>RTL-SDR 1</b> is the first dongle in the list, <b>2</b> the second, and so on. Dongles are listed by serial number so they stay in the same order.</div>
-  </div>
-  <div id="hl2Help" class="mut" style="display:none;margin-top:4px">Plug the radio's network cable into this computer (or the adapter), switch the radio on, wait about 20 seconds, then press <b>Find my radio</b>. If it is not found, type its address (a number like 192.168.1.50 or 169.254.x.x) in the box. Close Thetis, SDR Console or any other program that uses the radio first.</div>
   <div class="row" style="margin-top:8px;align-items:center"><label>Open the program in</label> <select id="brSel" onchange="guard(async()=>{ await api('/api/config',{browser:this.value}); toast('Saved. The next time the program starts it opens in '+(this.value==='chrome'?'Google Chrome.':'your normal browser.'),5000); })"><option value="chrome">Google Chrome (best for sound)</option><option value="default">My normal browser</option></select></div>
  </div>
 
@@ -1274,7 +1281,7 @@ async function rtlInstallPoll(){
 function useAnan(){ return $("useAnan").checked; }
 const RTL_RE=/^rtl[1-4]$/;
 function showRadioFields(){ const hl=useHl2(), sd=useSdr(); $("rtlBox").style.display=useRtl()?"flex":"none";
-  $("hl2Box").style.display=(hl||useAnan())?"flex":"none"; $("hl2Help").style.display=hl?"block":"none"; $("btnFindHl2").style.display=hl?"":"none";
+  $("hl2Box").style.display=(hl||useAnan())?"block":"none"; $("hl2Help").style.display=hl?"block":"none"; $("btnFindHl2").style.display=hl?"":"none";
   $("hl2Gain").style.display=hl?"flex":"none"; $("sdrGain").style.display=sd?"flex":"none";
   // the per-slot Radio column only matters when both radios are ticked
   document.querySelectorAll(".radcol").forEach(e=>{e.style.display="";});
@@ -1317,7 +1324,7 @@ async function findHl2(){
 function hl2GainReset(){ $("hl2g").value=15; gainChanged("hl2"); }
 
 /* ---------- slots: four live panadapters ---------- */
-const PAGE_VER="3.0.0m";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
+const PAGE_VER="3.0.0n";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
 
 /* ----- sound settings (2.0.0a): AGC-off volume, AGC strength, AGC recovery speed ----- */
 let AUDIO_T=null, audioTimer=0;
