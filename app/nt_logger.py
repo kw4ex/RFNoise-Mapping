@@ -242,6 +242,8 @@ class NmeaGps(threading.Thread):
         self.status = "starting"
         self.lines = 0
         self.rmc_a = self.rmc_v = 0          # how many RMC sentences said "valid" / "no fix"
+        self._spd = 0.0                      # 3.0.0p: the newest speed (m/s) and course the app told us, from RMC or VTG
+        self._crs = 0.0
         self.types = {}                      # sentence type -> count, to show what the GPS app really sends
         self.recent = []                     # the last few raw sentences, for the "what is arriving" display
         self.lock = threading.Lock()
@@ -316,6 +318,16 @@ class NmeaGps(threading.Thread):
         else:
             self.status = f"unknown GPS spec '{self.spec}'"
 
+    def _position(self, lat, lon):
+        """3.0.0p: a valid position from ANY sentence (RMC, GGA or GLL) is a position update. Some GPS apps (GPS Metrics) mix their
+        sentences, and waiting for RMC alone made the position look stopped when only the other sentences were arriving."""
+        if lat is None or lon is None:
+            return False
+        with self.lock:
+            self.fix = Fix(lat, lon, self._spd, self._crs, time.time(), self.sats, self.hdop)
+        self.status = "fix OK"
+        return True
+
     def run(self):
         for line in self._lines():
             if self._halt.is_set():
@@ -336,6 +348,8 @@ class NmeaGps(threading.Thread):
                 if kind == "GGA" and len(f) > 8:
                     self.sats = int(f[7]) if f[7] else None
                     self.hdop = float(f[8]) if f[8] else None
+                    if len(f) > 6 and f[6] not in ("", "0"):
+                        self._position(nmea_to_degrees(f[2], f[3]), nmea_to_degrees(f[4], f[5]))
                 elif kind == "RMC" and len(f) > 8 and f[2] == "A":
                     lat = nmea_to_degrees(f[3], f[4])
                     lon = nmea_to_degrees(f[5], f[6])
@@ -343,6 +357,7 @@ class NmeaGps(threading.Thread):
                     if spd < 0:                      # iPhones say -1 when the speed is unknown: treat as standing still
                         spd = 0.0
                     crs = float(f[8]) if f[8] else 0.0
+                    self._spd, self._crs = spd, crs
                     if lat is not None and lon is not None:
                         with self.lock:
                             self.fix = Fix(lat, lon, spd, crs, time.time(),
@@ -352,6 +367,13 @@ class NmeaGps(threading.Thread):
                         self.status = "the GPS app sends 'valid' sentences with no position in them (the phone has no location yet)"
                 elif kind == "RMC" and len(f) > 2 and f[2] != "A":
                     self.status = "no GPS fix yet (move the antenna to open sky)"
+                elif kind == "GLL" and len(f) > 6 and f[6] == "A":
+                    self._position(nmea_to_degrees(f[1], f[2]), nmea_to_degrees(f[3], f[4]))
+                elif kind == "VTG" and len(f) > 5:
+                    if f[5]:
+                        self._spd = max(0.0, float(f[5]) * KNOTS_TO_MPS)
+                    if f[1]:
+                        self._crs = float(f[1])
             except (ValueError, IndexError):
                 pass
 
