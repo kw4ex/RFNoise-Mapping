@@ -845,7 +845,7 @@ body.only-slot #pracBanner{display:none !important}
   <div id="hl2Box" class="row" style="margin-top:8px;display:none;align-items:flex-end">
    <div><label>Radio's address</label><br><input type="text" id="hl2ip" size="16" placeholder="(leave empty to search)" onchange="radioChanged()"></div>
    <div><button class="sm" id="btnFindHl2" onclick="findHl2()">Find my radio</button></div>
-   <div><label>Detail per frequency</label><br><select id="hl2rate" onchange="radioChanged()"><option value="48000">48 kHz</option><option value="96000" selected>96 kHz (recommended)</option><option value="192000">192 kHz</option><option value="384000">384 kHz</option></select></div>
+   <div><label>Detail per frequency</label><br><select id="hl2rate" title="Also used by the ANAN. A lower number sends less data over the network: use 48 kHz on Wi-Fi." onchange="radioChanged()"><option value="48000">48 kHz</option><option value="96000" selected>96 kHz (recommended)</option><option value="192000">192 kHz</option><option value="384000">384 kHz</option></select></div>
    <div class="mut" id="hl2Msg" style="flex:1 1 260px"></div>
   </div>
   <div id="rtlBox" class="row" style="margin-top:8px;display:none;align-items:flex-end">
@@ -1274,7 +1274,7 @@ async function rtlInstallPoll(){
 function useAnan(){ return $("useAnan").checked; }
 const RTL_RE=/^rtl[1-4]$/;
 function showRadioFields(){ const hl=useHl2(), sd=useSdr(); $("rtlBox").style.display=useRtl()?"flex":"none";
-  $("hl2Box").style.display=hl?"flex":"none"; $("hl2Help").style.display=hl?"block":"none";
+  $("hl2Box").style.display=(hl||useAnan())?"flex":"none"; $("hl2Help").style.display=hl?"block":"none"; $("btnFindHl2").style.display=hl?"":"none";
   $("hl2Gain").style.display=hl?"flex":"none"; $("sdrGain").style.display=sd?"flex":"none";
   // the per-slot Radio column only matters when both radios are ticked
   document.querySelectorAll(".radcol").forEach(e=>{e.style.display="";});
@@ -1317,7 +1317,7 @@ async function findHl2(){
 function hl2GainReset(){ $("hl2g").value=15; gainChanged("hl2"); }
 
 /* ---------- slots: four live panadapters ---------- */
-const PAGE_VER="3.0.0l";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
+const PAGE_VER="3.0.0m";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
 
 /* ----- sound settings (2.0.0a): AGC-off volume, AGC strength, AGC recovery speed ----- */
 let AUDIO_T=null, audioTimer=0;
