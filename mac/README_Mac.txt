@@ -61,17 +61,28 @@ INSTALL - STEP BY STEP
   1. You need the Mac download: RFI_Trail_Mac_v3.0.0 (a folder, or the zip of the same name).
   2. If it is a zip, open Downloads and double-click it to unzip it. Keep the folders
      "mac" and "app" together.
-  3. Open the "mac" folder. Right-click  Install_RFI_Trail.command  and choose Open,
-     then Open again (first time only).
-     If macOS says it "cannot be opened because Apple cannot check it": click Done
-     (never "Move to Trash"). Then open System Settings > Privacy & Security, scroll down
-     to the message about Install_RFI_Trail.command, click "Open Anyway" and enter your
-     Mac password. (This only happens for the installer; it clears the warning for the
-     other files in the folder, including the uninstaller.)
+  3. Open the "mac" folder. Double-click  Install_RFI_Trail.command  (first time only, macOS may
+     refuse to open it).
+     If macOS refuses to open it: that is normal. Follow "IF macOS WILL NOT OPEN THE INSTALLER" just below.
   4. Read each step in the window and answer y to go on. When it says DONE, an
      "RFI Trail" icon is on your Desktop and in Applications.
   5. If the file opens in a text editor: open Terminal, type  bash  and a space,
      drag Install_RFI_Trail.command into the window, press Return.
+
+IF macOS WILL NOT OPEN THE INSTALLER  (normal, and only the first time)
+  You may see: "Install_RFI_Trail.command cannot be opened because Apple cannot check it for malicious
+  software" (the wording differs a little between macOS versions). Apple shows this for any program that
+  does not come from the App Store. Here is how to go on:
+    1. Click  Done.  (Never click "Move to Trash".)
+    2. Click the Apple menu (top left of the screen) > System Settings.
+    3. Click  Privacy & Security  in the list on the left.
+    4. Scroll down to the  Security  part. A line says Install_RFI_Trail.command was blocked.
+       Click  Open Anyway  next to it.
+    5. Type your Mac password (or use Touch ID) and click OK.
+    6. In the next window click  Open.  The installer window opens. Go on with the install steps.
+  If you do not see Open Anyway: double-click the installer once more, click Done, and look again in
+  Privacy & Security (the button shows up after a blocked try, and for a while afterwards).
+  You only do this once. It also clears the warning for the other files in the same folder.
 
 WHAT THE INSTALLER MENU OFFERS (you can run it as often as you like)
   1) Install or update. This also repairs a broken install.
@@ -129,7 +140,7 @@ IF SOMETHING GOES WRONG
   * Send the support file to KW4EX or Claude.
 
 REMOVE IT LATER
-  Right-click  Uninstall_RFI_Trail.command  > Open (or choose 3 in the installer).
+  Double-click  Uninstall_RFI_Trail.command  (or choose 3 in the installer).
   It shows what is installed and lets you choose: program only (recommended; your
   drives, maps, recordings and logs are kept), program plus data after saving a
   backup zip in your home folder, or everything with no backup. A record is kept

@@ -1,7 +1,7 @@
 #!/bin/bash
 # ==============================================================================
 #  RFI Trail - Mac installer
-#  Double-click this file (first time: right-click it > Open > Open).
+#  Double-click this file (first time macOS may refuse: System Settings > Privacy & Security > Open Anyway).
 #  It tells you what it is about to do before each step. Safe to run again.
 # ==============================================================================
 cd "$(dirname "$0")" || exit 1

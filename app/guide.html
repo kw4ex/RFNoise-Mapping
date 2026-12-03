@@ -56,19 +56,28 @@ th{background:#f0f3f7}
 <h2 id="install">2. Download and install</h2>
 <p>RFI Trail comes as <b>one download for each kind of computer</b>. Each one is a zip file with a short <span class="k">START_HERE.txt</span> inside. No account is needed, and nothing is sent anywhere.</p>
 <ul>
- <li><b>Mac:</b> <span class="k">RFI_Trail_Mac_v3.0.0n.zip</span> (the folder of the same name is the unzipped copy)</li>
- <li><b>Windows 10 / 11:</b> <span class="k">RFI_Trail_Windows_v3.0.0n.zip</span></li>
+ <li><b>Mac:</b> <span class="k">RFI_Trail_Mac_v3.0.0o.zip</span> (the folder of the same name is the unzipped copy)</li>
+ <li><b>Windows 10 / 11:</b> <span class="k">RFI_Trail_Windows_v3.0.0o.zip</span></li>
 </ul>
 <div class="box tip">The installer works as an <b>update</b> too: run the newer package's installer and it replaces the program and keeps your drives, maps, recordings and settings.</div>
 
 <h3>Mac</h3>
 <ol>
  <li>Open <b>Downloads</b>. If you have the zip, double-click it to unzip it. Keep the folders <b>mac</b> and <b>app</b> together, side by side.</li>
- <li>Open the <b>mac</b> folder. <b>Right-click</b> <span class="k">Install_RFI_Trail.command</span> and choose <b>Open</b>, then <b>Open</b> again. (Only the first time. macOS asks because the file came from the internet.)</li>
+ <li>Open the <b>mac</b> folder. <b>Double-click</b> <span class="k">Install_RFI_Trail.command</span>. The first time, macOS may refuse because the file came from the internet: that is normal, and the steps in the box below show what to click.</li>
  <li>Type <span class="k">1</span> and Return for <b>Install or update</b>. A window explains each step before it does it. Press <span class="k">y</span> and Return to go on.</li>
  <li>When it says <b>DONE</b>, a <b>RFI Trail</b> icon is on your Desktop and in <b>Applications</b>.</li>
 </ol>
-<div class="box"><b>If macOS says "cannot be opened because Apple cannot check it for malicious software"</b> (normal for a downloaded file): click <b>Done</b> (never "Move to Trash"). Then either (a) right-click the file, choose <b>Open</b>, then <b>Open</b> again; or (b) open <b>System Settings</b> &rarr; <b>Privacy &amp; Security</b>, scroll down to the message about the file, click <b>Open Anyway</b> and enter your Mac password. You only need to do this for the installer; it then clears the warning for the other files in the folder (including the uninstaller).</div>
+<div class="box"><b>If macOS will not open the installer</b> (normal, and only the first time). You may see &ldquo;<i>Install_RFI_Trail.command cannot be opened because Apple cannot check it for malicious software</i>&rdquo; (the wording differs a little between macOS versions). Apple shows this for any program that does not come from the App Store.
+<ol>
+ <li>Click <b>Done</b>. (Never click &ldquo;Move to Trash&rdquo;.)</li>
+ <li>Click the <b>Apple menu</b> (top left of the screen) &rarr; <b>System Settings</b>.</li>
+ <li>Click <b>Privacy &amp; Security</b> in the list on the left.</li>
+ <li>Scroll down to the <b>Security</b> part. A line says <span class="k">Install_RFI_Trail.command</span> was blocked. Click <b>Open Anyway</b> next to it.</li>
+ <li>Type your Mac password (or use Touch ID) and click <b>OK</b>.</li>
+ <li>In the next window click <b>Open</b>. The installer window opens: go on with step 3 above.</li>
+</ol>
+If you do not see <b>Open Anyway</b>, double-click the installer once more, click <b>Done</b>, and look again in Privacy &amp; Security (the button shows up after a blocked try, and for a while afterwards). You only do this once; it also clears the warning for the other files in the folder.</div>
 <div class="box">If the file opens in a text editor, or says it cannot run: open <b>Terminal</b>, type <code>bash </code> (with a space), drag the install file into the Terminal window, press Return.</div>
 <p>The installer menu also offers <b>2) Check my setup and make a support file</b> (changes nothing) and <b>3) Uninstall</b>. Your data lives in the <b>RFI Trail</b> folder in your home folder, apart from the program (<b>Applications / RFI Trail</b>).</p>
 
@@ -433,7 +442,7 @@ Only <b>one program</b> can use the radio at a time: close Thetis or SDR Console
 <h2 id="trouble">11. Troubleshooting</h2>
 <table>
 <tr><th>What you see</th><th>What to do</th></tr>
-<tr><td>Mac: "cannot be opened because Apple cannot check it"</td><td>Right-click the file &rarr; <b>Open</b> &rarr; <b>Open</b>. Or use the Terminal method in section 2.</td></tr>
+<tr><td>Mac: "cannot be opened because Apple cannot check it"</td><td>Click <b>Done</b>, then System Settings &rarr; Privacy &amp; Security &rarr; <b>Open Anyway</b> (steps in section 2).</td></tr>
 <tr><td>Windows: "Windows protected your PC"</td><td><b>More info</b> &rarr; <b>Run anyway</b>.</td></tr>
 <tr><td>Start logging says the radio library isn't available</td><td>The SDRplay driver isn't set up yet (section 3). Use <b>Practice mode</b> meanwhile. Press <b>Health check</b>.</td></tr>
 <tr><td>Radio library error mentioning "Python 3.9" or "DLL load failed"</td><td>Python and the radio library (PothosSDR) do not match. Run the installer again: it uses Python 3.9 and installs it if needed.</td></tr>

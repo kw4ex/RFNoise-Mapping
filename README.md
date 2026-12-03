@@ -21,7 +21,7 @@ The newest version (3.0.0) can be downloaded straight from this page with the li
 
 **Mac**
 1. Download [`RFI_Trail_Mac_v3.0.0.zip`](https://github.com/kw4ex/RFNoise-Mapping/raw/main/downloads/RFI_Trail_Mac_v3.0.0.zip) and unzip it.
-2. Open the `mac` folder and double-click `Install_RFI_Trail.command`. (If macOS objects, right-click it and choose Open.)
+2. Open the `mac` folder and double-click `Install_RFI_Trail.command`. If macOS says it "cannot be opened because Apple cannot check it", that is normal: click **Done**, then open **Apple menu > System Settings > Privacy & Security**, scroll down and click **Open Anyway**, enter your password and click **Open**. It is only needed the first time. Step-by-step with all the clicks: `START_HERE.txt` in the zip.
 
 First try: press **Settings**, then **Try a practice drive + map**. No radio is needed.
 
