@@ -19,7 +19,7 @@ WHAT IS NEW SINCE 2.0.0a (versions b to k)
   - GPS wording now fits whichever phone app you use (GPS2IP, NMEA Gps...). "Hide unused" hides slots with no radio.
   - Point at anything and press ? for help. The top bar and the Compact and Car views are tidier (no wrapping or overlap).
   - Map pages: the boxes fold up to their title, and the colour bar is a two-handle slider for Min and Max.
-    The full list is in docs/release-notes/v3.0.0s.md.
+    The full list is in docs/release-notes/v3.0.0u.md.
   - RTL-SDR dongles have the full live view (spectrum, waterfall, zoom, sound, squelch, gain). There is no Live button any more:
     every radio that can listen is live all the time, and where two slots share one tuner you touch the slot you want.
     FM broadcast plays in wide FM by itself. The dongle's centre spike no longer fools the meter. No more sound dropouts.
