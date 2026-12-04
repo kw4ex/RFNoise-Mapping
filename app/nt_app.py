@@ -1245,8 +1245,7 @@ class GpsMonitor:
         if getattr(g, "lines", 0) and fix is not None and time.time() - fix.t_rx >= 5:
             status = RL.gps_stale_message(time.time() - fix.t_rx, g.update_interval() if hasattr(g, "update_interval") else None)
         elif getattr(g, "lines", 0) and fix is None and getattr(g, "rmc_a", 0) == 0 and getattr(g, "rmc_v", 0) > 0:
-            status = ("Connected to the GPS app, but the phone has no position fix. The satellite count shown is only what the app reports. "
-                      "Check Location Services on the phone and take it where it can see the sky.")
+            status = RL.gps_nofix_message(spec)
         elif getattr(g, "lines", 0) and fix is None and getattr(g, "rmc_a", 0) + getattr(g, "rmc_v", 0) == 0:
             status = ("Connected and receiving %s, but no RMC (position) sentence yet. In the GPS app turn on RMC / GPRMC." %
                       (", ".join(sorted(getattr(g, "types", {}) or {})) or "data"))

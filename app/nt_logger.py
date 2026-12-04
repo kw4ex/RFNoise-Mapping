@@ -236,6 +236,16 @@ def gps_stale_message(age_s, interval_s):
             "the app set to 'While Using' with Precise Location, and the app open on screen." % int(age_s))
 
 
+def gps_nofix_message(spec):
+    """3.0.0t: the GPS talks but says it has no position fix. A USB GPS has no phone and no app, so it gets its own words."""
+    if str(spec).startswith("serial:"):
+        return ("The USB GPS is connected and sending data, but it has no position fix yet (it cannot hear any satellites). "
+                "Put it where it can see the sky: outside, or on a windowsill away from metal and walls. "
+                "The first fix after it has been off can take 5 to 15 minutes.")
+    return ("Connected to the GPS app, but the phone has no position fix. The satellite count shown is only what the app reports. "
+            "Check Location Services on the phone and take it where it can see the sky.")
+
+
 class NmeaGps(threading.Thread):
     """
     Background thread. Reads NMEA text lines from either
