@@ -322,6 +322,7 @@ class Hl2Client:
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 * 1024 * 1024)
         self.sock.settimeout(0.25)
         self._stop.clear()
+        self.t_start = time.time()
         self.sock.sendto(self._packet(self._frames()[:2]), (self.ip, self.port))     # tell it what we want first
         self.sock.sendto(bytes([0xEF, 0xFE, 0x04, 0x01]) + bytes(60), (self.ip, self.port))
         self._tx_thread = threading.Thread(target=self._tx_loop, daemon=True)

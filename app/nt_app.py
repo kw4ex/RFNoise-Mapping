@@ -380,7 +380,7 @@ class App:
             return "started"
         opened = getattr(getattr(SLICES, "sdr", None), "radios", None)
         failed = getattr(getattr(SLICES, "sdr", None), "failed", None) or {}
-        if opened and not c.get("practice"):
+        if opened is not None and not c.get("practice"):
             for ch in chans:
                 if ch["radio"] not in opened and ch["radio"] not in failed and not ch.get("skip"):
                     SLICES.start(False, chans, c.get("hl2_ip", ""), int(c.get("hl2_rate", 96000)), gain)

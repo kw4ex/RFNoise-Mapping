@@ -125,6 +125,7 @@ class SlicePreview:
                     break
                 with self.lock:
                     cfg = dict(self.cfg)
+                self._maybe_retry(sdr, cfg)
                 chans = [c for c in cfg["channels"][:RL.MAX_CHANNELS]]
                 act = [(k, c) for k, c in enumerate(chans) if not c.get("skip")]      # skipped = on the SDRplay, which the live-view engine uses
                 if not act:
@@ -165,6 +166,30 @@ class SlicePreview:
             except Exception:
                 pass
 
+
+    def _maybe_retry(self, sdr, cfg):
+        """3.0.0u: a Hermes or ANAN that was off or still starting when the program began is tried again every 8 s, by itself."""
+        failed = getattr(sdr, "failed", None)
+        if not failed or not hasattr(sdr, "retry_failed"):
+            return
+        now = time.time()
+        if getattr(self, "_retrying", False) or now < getattr(self, "_next_retry", 0.0):
+            return
+        self._next_retry = now + 8.0
+        self._retrying = True
+
+        def work():
+            try:
+                if sdr.retry_failed(cfg):
+                    bad = dict(getattr(sdr, "failed", {}) or {})
+                    self.name = getattr(sdr, "name", self.name)
+                    self.warn_base = {c.get("slot"): bad[c.get("radio")] for c in cfg.get("channels", []) if c.get("slot") and c.get("radio") in bad}
+                    self.warn = dict(self.warn_base)
+            except Exception as e:
+                L.error("retrying the radio failed", e)
+            finally:
+                self._retrying = False
+        threading.Thread(target=work, name="radio-retry", daemon=True).start()
 
     def latest_for(self, radio, chans, max_age=3.0):
         """The newest reading of each of these channels ({"mhz","bw_khz"}) on this radio: [(level, time, frame or None)]. A reading older than max_age is not given."""

@@ -962,12 +962,17 @@ class HermesLite2:
     def __init__(self, settings, ip="", rate=96000, port=1024):
         import hl2
         self.hl2 = hl2
+        self._ip_cfg = ip
+        self._rc_t = 0.0                           # 3.0.0u: when the last reconnect attempt was
+        self.reconnects = 0
         found = []
         if KNOWN_HL2:                              # the control panel already found this radio: no need to ask again
             found = [{"ip": KNOWN_HL2[0], "port": port, "nrx": KNOWN_HL2[1]}]
         for _try in range(0 if found else 3):                      # a Hermes that was just released can take a few seconds to answer again
             hl2.OTHER_RADIOS.clear()
             found = hl2.discover(ip or None, timeout=3.0, port=port)
+            if not found and ip:                   # 3.0.0u: the saved address may be old (the radio can get a new one after a power cycle): search the whole network
+                found = hl2.discover(None, timeout=3.0, port=port)
             if found:
                 break
         if not found:
@@ -1017,9 +1022,51 @@ class HermesLite2:
         level = 10.0 * math.log10(float(spec[lo_i:hi_i].sum()) + 1e-20)
         return spec, level
 
+    def _watchdog(self):
+        """3.0.0u: the radio lost power or the cable was pulled (no samples for 4 s): start it again by itself, at its old
+        or a new address, instead of waiting for the person to press Find radios."""
+        c = self.client
+        if not hasattr(self, "_ip_cfg") or c is None:
+            return
+        now = time.time()
+        newest = max(list(c.t_last) + [getattr(c, "t_start", 0.0)])
+        if newest and now - newest < 4.0:
+            return
+        if now - self._rc_t < 6.0:
+            return
+        self._rc_t = now
+        L.warn("the Hermes Lite 2 stopped sending samples: looking for it again")
+        freqs, gain, port = list(c.freq), c.lna_db, c.port
+        try:
+            c.stop()
+        except Exception:
+            pass
+        found = []
+        try:
+            found = self.hl2.discover(c.ip, timeout=2.5, port=port) or self.hl2.discover(self._ip_cfg or None, timeout=2.5, port=port) \
+                or self.hl2.discover(None, timeout=2.5, port=port)
+        except Exception:
+            found = []
+        ip = found[0]["ip"] if found else c.ip
+        new = self.hl2.Hl2Client(ip, port, rate=self.rate, nrx=self.nrx)
+        new.lna_db = gain
+        new.freq = freqs
+        try:
+            new.start()
+        except self.hl2.Hl2Error as e:
+            L.warn("the Hermes Lite 2 did not answer yet (%s)" % e)
+            self.client = new
+            return
+        self.client = new
+        self.name = "Hermes Lite 2 (%s)" % ip
+        self.reconnects += 1
+        self._ov_t = 0.0
+        L.info("the Hermes Lite 2 is back (%s)" % ip)
+
     def measure_all(self, chans, settings):
         """One reading for every channel. Returns a list of (level_dbfs, time_of_reading, frame) per channel,
         frame = (centre_hz, rate, spectrum, level)."""
+        self._watchdog()
         self.apply_gain(settings)
         out = []
         for i, ch in enumerate(chans[:MAX_CHANNELS]):
@@ -1178,13 +1225,42 @@ class MultiRadio:
         except BaseException:
             self.close()                      # one radio opened but the other failed: let the first go again
             raise
-        if not self.radios:
+        keep_trying = bool(tolerant and any(r in self.NET_RADIOS for r in self.failed))      # 3.0.0u: a live view whose only radio is a network radio that is off keeps trying
+        if not self.radios and not keep_trying:
             if self.failed:
                 raise RuntimeError(next(iter(self.failed.values())))
             raise RuntimeError("No radio is assigned to any frequency.")
         self.name = " + ".join(self.radios[k].name for k in sorted(self.radios))
         self.frames = {}
         self.pos = (0.0, 0.0)
+        self._ctx = {"hl2_ip": hl2_ip, "hl2_rate": hl2_rate, "hl2_port": hl2_port}
+
+    NET_RADIOS = ("hl2", "anan")
+
+    def retry_failed(self, settings):
+        """3.0.0u: try again to open a network radio (Hermes, ANAN) that was not there when the program started
+        (still booting, or powered off). True when one opened."""
+        import radio_plugins
+        changed = False
+        for rid in list(self.failed):
+            if rid not in self.NET_RADIOS:
+                continue
+            drv = radio_plugins.driver_for_slot_value(rid)
+            own = [c for c in settings.get("channels", []) if (c.get("radio") or "sdrplay") == rid and not c.get("skip")
+                   and str(c.get("mhz", "")).strip() != ""]
+            if drv is None or drv.planned or not own:
+                continue
+            try:
+                self.radios[rid] = drv.open(rid, settings, own, self._ctx)
+            except (Exception, SystemExit) as e:
+                self.failed[rid] = (str(e).strip() if not isinstance(e, SystemExit) else "") or self.failed[rid]
+                continue
+            self.failed.pop(rid, None)
+            changed = True
+            L.info("radio %s is now available" % rid)
+        if changed:
+            self.name = " + ".join(self.radios[k].name for k in sorted(self.radios))
+        return changed
 
     def measure_all(self, chans, settings):
         """One reading per channel, each from its own radio. The Hermes Lite 2 slots are all read
