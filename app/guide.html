@@ -347,7 +347,7 @@ If you do not see <b>Open Anyway</b>, double-click the installer once more, clic
 <ol>
  <li>Plug the radio's network cable into the computer (or its network adapter), connect the antenna and 12&nbsp;V power, and wait about 20 seconds.</li>
  <li>Close Thetis, SDR Console or any other program that uses the radio.</li>
- <li>Tick <b>Hermes Lite 2</b>, press <span class="btn">Find my radio</span>. It says where it found it. If not, type the radio's address (for example 192.168.1.50) in the box and press it again.</li>
+ <li>Tick <b>Hermes Lite 2</b>, press <span class="btn">Find my radio</span>. It says where it found it. If not, type the radio's address (for example 192.168.1.50) in the box and press it again. You do not have to press it after a restart or a power cut: if the radio is not there yet, the program keeps looking for it by itself.</li>
  <li><b>Detail per frequency</b>: 96&nbsp;kHz is a good choice. Higher numbers use more of the network cable.</li>
  <li><b>Radio gain</b> (More settings): start at +15&nbsp;dB; many antennas hear best at +20 to +30&nbsp;dB (the Hermes Lite 2 designers suggest +12 to +24, and a quiet antenna may need more because the radio&rsquo;s own noise is lowest when its input stage has gain). If a slot shows <b>OVERLOAD</b>, lower it with the <b>Gain</b> slider in any Hermes slot. Two tick boxes sit beside the slider: <b>Auto gain (listening only)</b> lowers the gain by 3&nbsp;dB when a strong signal overloads the radio and raises it 1&nbsp;dB after 30 quiet seconds (never above +36); <b>Gain per band</b> (on by default) remembers the gain you set for each band and puts it back when the first Hermes slot moves to that band. You can still move the slider any time, and the newest setting is remembered. Both stop while recording, so a drive is always measured at one fixed gain.</li>
  <li><b>Hermes picture</b> (in <b>Settings</b>): <b>Smooth</b>, <b>Normal</b> or <b>Light</b> sets how often the Hermes pictures refresh. It is one setting for the whole radio, changes while the program runs and is remembered. Choose Light on a slow computer or slow network.</li>
@@ -406,12 +406,20 @@ Only <b>one program</b> can use the radio at a time: close Thetis or SDR Console
 <h3>Print or save as a PDF</h3>
 <p>In box <b>3 Maps</b> press <span class="btn">Print / PDF</span> (or the <b>Print / Save as PDF</b> button on the map itself). The print preview shows the title, color scale, strongest spots and the map. Choose your printer, or <b>Save as PDF</b> as the destination. Landscape paper works best.</p>
 <h3>Save a viewable file</h3>
-<p>Each map is already a file in <b>Maps</b> folder of your data folder (section 7). <span class="btn">Save a copy</span> downloads another copy anywhere you like. Double-click it any time to view it again. It needs internet only for the street background.</p>
+<p>Each map is already a file in <b>Maps</b> folder of your data folder (section 7). <span class="btn">Save a copy</span> downloads another copy anywhere you like, and <span class="btn">Save as .zip</span> downloads the same map inside a .zip file (handy for email, because many email systems block .html files). Double-click the map any time to view it again. It needs internet only for the street background.</p>
+<p>The map is one self-contained file: the person you send it to does <b>not</b> need RFI Trail. They open it in any web browser and every switch, layer and dot still works. Only the street, satellite and topo backgrounds and the power-line overlay need internet; <b>No background</b> works without it.</p>
+<p><span class="btn">Show in folder</span> opens the folder window with the file selected. On the Mac the window may open <b>behind</b> the browser (look in the Dock or press Command-Tab). If the computer will not open it, the program now says why instead of staying silent.</p>
 <h3>Email a map</h3>
 <ol>
  <li>Press <span class="btn">Email</span> beside the map. Type an address (optional) and keep <b>Put the map in a .zip</b> ticked (many email systems block .html attachments).</li>
- <li>Press <b>Create email</b>. Your email program opens with the file attached; check it and press Send.</li>
- <li>If your email program can't be controlled automatically (some web-based or newer mail apps), a blank email opens and the file is shown in a folder: drag it into the email. The person receiving it unzips it and opens the map in any browser.</li>
+ <li>Under <b>Which email program?</b> choose how you want to send it. The choice is remembered.
+  <ul>
+   <li><b>Apple Mail or Outlook:</b> the file is attached for you.</li>
+   <li><b>My computer's usual email program:</b> a blank email opens in whatever program your computer uses for email, and the file is shown in a folder window.</li>
+   <li><b>Gmail in my web browser:</b> a blank Gmail message opens in your browser, and the file is shown in a folder window.</li>
+  </ul></li>
+ <li>Press <b>Create email</b>. For the last two choices, drag the file from the folder window into the email (a web page or a usual email program cannot be given the file automatically). For Apple Mail or Outlook, check the email and press Send.</li>
+ <li>If Apple Mail or Outlook can't be controlled (not installed, or a newer mail app), the program falls back to your usual email program and the folder window. The person receiving it unzips it and opens the map in any browser.</li>
 </ol>
 <h3>Other extras</h3>
 <ul>
@@ -456,7 +464,10 @@ Only <b>one program</b> can use the radio at a time: close Thetis or SDR Console
 <tr><td>The phone cannot open the page</td><td>Is the phone on the same Wi-Fi or hotspot as the computer? Is <b>Phone / tablet</b> on (the QR box is showing)? Allow RFI Trail through the firewall if asked. Scan the QR code again.</td></tr>
 <tr><td>Map shows dots but no streets</td><td>The street background needs internet when you open the map. Connect and reload. Use the layers button to try <b>Satellite</b>.</td></tr>
 <tr><td>Dots are far from the road</td><td>See section 10 (GPS accuracy). Try the USB GPS, or place the GPS where it sees more sky.</td></tr>
-<tr><td>Email button opens a blank email</td><td>Your email program can't be controlled automatically. Drag the file shown in the folder window into the email.</td></tr>
+<tr><td>Email button opens a blank email</td><td>That email program can't be given the file automatically (this is normal for Gmail in the browser and for your usual email program). Drag the file shown in the folder window into the email. To have the file attached for you, choose <b>Apple Mail or Outlook</b> under <b>Which email program?</b>.</td></tr>
+<tr><td>Show in folder (or Open folder) does nothing</td><td>On the Mac the folder window can open behind the browser: press Command-Tab. If the program shows a message, it says why the computer would not open it, and the reason is also written in the Logs folder.</td></tr>
+<tr><td>The Hermes Lite 2 was not found after a restart or a power cut</td><td>Nothing to press. If the radio was off or still starting, the program tries again every 8 seconds; if the radio lost power while running, the program looks for it again after 4 seconds of silence and starts it by itself. Give it about 30 seconds after the radio's power returns. If it never comes back, check the network cable and use <b>Find my radio</b>.</td></tr>
+<tr><td>USB GPS says "no position fix yet"</td><td>The USB GPS is connected and sending data but cannot hear any satellites yet. Put it outside or on a windowsill with a view of the sky, away from metal and walls. The first fix after it has been off can take 5 to 15 minutes.</td></tr>
 <tr><td>"No RTL-SDR dongle was found" on a slot</td><td>Close other radio programs (SDR#, SDR++, rtl_tcp), unplug and re-plug the dongle. The program tries again every 15 seconds by itself, so the slot starts as soon as the dongle is found. If it still fails after a crash, close RFI Trail, end any leftover <code>python.exe</code> in Task Manager, and start again.</td></tr>
 <tr><td>A slot blinks and restarts</td><td>The radio driver crashed and only that slot was restarted (this is the protection described in section 13). If it repeats, note when, and send the support file.</td></tr>
 <tr><td>A window asks &ldquo;RFI Trail is already running&rdquo;</td><td>You started a second copy. <b>Close</b> closes the running one, <b>Close &amp; Restart</b> closes it and starts a new one, <b>Just show running program</b> opens its screen. A copy that is logging is never closed.</td></tr>

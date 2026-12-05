@@ -139,7 +139,10 @@ window.NT_HELP = (window.NT_HELP || []).concat([
  ["#liveMap", "Live map", "<p>Drag to move, wheel to zoom. Your dots appear as you drive.</p>"],
  ["#cMeters", "S-meters", "<p>One S-meter per slot. The needle is the reading from the latest sample cycle; the orange marker is the highest reading since the drive started.</p>"],
  ["#winDM,#cDrives", "Drives and maps", "<p>Your recorded drives. Tick one or several, then make a map. Use the filters to limit a map to certain slots, speeds or frequencies.</p>"],
- ["#cMaps", "Your maps", "<p>Maps you have made. Open one, save or print it, or email it. Point at anything on a map page and press <b>?</b> for an explanation.</p>"],
+ ["#cMaps", "Your maps", "<p>Maps you have made. Open one, save or print it, save it as a <b>.zip</b>, or email it. Each map is one self-contained file: whoever you send it to needs only a web browser, not RFI Trail. Point at anything on a map page and press <b>?</b> for an explanation.</p>"],
+ ["#emMethod", "Which email program?", "<p>How the Email button sends the map. <b>Apple Mail or Outlook</b> attaches the file for you. <b>My computer's usual email program</b> and <b>Gmail in my web browser</b> open a blank email and show the file in a folder window: drag it into the email. Your choice is remembered.</p>"],
+ ["#emZip", "Put the map in a .zip", "<p>Many email systems block .html attachments. A .zip gets through, and the person who receives it unzips it and opens the map in any browser. Leave this ticked unless you know the other side accepts .html files.</p>"],
+ ["#emTo", "Send to", "<p>The email address to put in the new email. Optional: you can also type it in the email itself.</p>"],
  ["#driveBar", "The drive bar", "<p>Always in view. The top row starts and stops drives; the boxes below show speed, dot spacing, health, GPS and the strongest signal. Point at any of them and press <b>?</b>.</p>"],
  ["body", "RFI Trail", "<p>Point at any button, box or number and press <b>?</b> (or <b>F1</b>) to see what it is and how it works. Or press the <b>? Help</b> button and then click anything. For the full written guide use <b>Help &amp; guide</b> at the top.</p>"]
 ]);
