@@ -10,7 +10,7 @@ import re
 import sys
 
 APP_NAME = "RFI Trail"
-VERSION = "3.0.0u"
+VERSION = "3.0.0v"
 IS_MAC = sys.platform == "darwin"
 IS_WIN = sys.platform.startswith("win")
 

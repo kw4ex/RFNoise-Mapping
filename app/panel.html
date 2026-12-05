@@ -1326,7 +1326,7 @@ async function findHl2(){
 function hl2GainReset(){ $("hl2g").value=15; gainChanged("hl2"); }
 
 /* ---------- slots: four live panadapters ---------- */
-const PAGE_VER="3.0.0u";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
+const PAGE_VER="3.0.0v";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
 
 /* ----- sound settings (2.0.0a): AGC-off volume, AGC strength, AGC recovery speed ----- */
 let AUDIO_T=null, audioTimer=0;
@@ -2556,8 +2556,8 @@ window.addEventListener("load",()=>{ fixBarTop(); if(/[?&]view=car/.test(locatio
 const mapOne=f=>makeMap([f]);
 function mapChecked(){const f=[...document.querySelectorAll(".dsel:checked")].map(x=>x.value); if(!f.length){toast("Tick at least one drive first.");return;} makeMap(f);}
 async function doKml(f){await guard(async()=>{const r=await api("/api/kml",Object.assign({file:f,filters:mapFilters()},mapSpGet()));await refreshDrivesOnly();toast(`Google Earth file saved: <a href="/exports/${encodeURIComponent(r.file)}">${esc(r.file)}</a> (open it with Google Earth)`,9000);});}
-async function reveal(kind,file){await guard(()=>api("/api/reveal",{kind,file}));}
-async function openFolder(which){await guard(()=>api("/api/open_folder",{which}));}
+async function reveal(kind,file){ const r=await guard(()=>api("/api/reveal",{kind,file})); if(r&&r.ok===false) toast("&#9888; Could not show it in the folder. "+esc(r.error||"")+" The files are in the program's data folder.",12000); else if(r) toast("Opened in the folder window (it may be behind this window).",4000); }
+async function openFolder(which){ const r=await guard(()=>api("/api/open_folder",{which})); if(r&&r.ok===false) toast("&#9888; Could not open the folder. "+esc(r.error||""),12000); else if(r) toast("Opened the folder (it may be behind this window).",4000); }
 async function delDrive(f){ if(!confirm("Delete this drive's data file? Maps already made from it are kept.\n\n"+f))return; await guard(async()=>{await api("/api/drive/delete",{file:f});await refreshDrivesOnly();}); }
 async function doBackup(){await guard(async()=>{const r=await api("/api/backup",{});toast("Backup saved: "+esc(r.file));await refreshDrivesOnly();});}
 async function doDemo(){toast("Running a practice drive...",20000);const win=window.open("about:blank","_blank");
@@ -3044,7 +3044,7 @@ let PAN_VFO=null, PAN_VFO_ST={}; try{ PAN_VFO_ST=JSON.parse(localStorage.getItem
 try{ PAN_VFO=vfoMake($("panWrap"),PAN_VFO_ST,()=>{ try{localStorage.setItem("ntPanVfo",JSON.stringify(PAN_VFO_ST));}catch(e){} },44); $("panVfoBtn").onclick=()=>{ PAN_VFO_ST.hide=!PAN_VFO_ST.hide; try{localStorage.setItem("ntPanVfo",JSON.stringify(PAN_VFO_ST));}catch(e){} PAN_VFO._place(); }; window.addEventListener("resize",()=>{ try{ PAN_VFO._place(); for(let i=0;i<4;i++){ const d=slotEl(i), m=d&&d.querySelector(".slmtr"); if(m&&m._place) m._place(); } for(let i=0;i<4;i++){ const d=slotEl(i); if(d&&d._vfo) d._vfo._place(); } }catch(e){} }); }catch(e){}
 /* ---------- wiring ---------- */
 document.querySelectorAll("input[name=gpsm]").forEach(r=>r.onchange=showGpsFields);
-/* 3.0.0u: every GPS choice is saved the moment it changes, so the live GPS link switches at once (before, it kept using the old setting until something else saved) */
+/* 3.0.0v: every GPS choice is saved the moment it changes, so the live GPS link switches at once (before, it kept using the old setting until something else saved) */
 function gpsSave(){ guard(async()=>{ const f=readForm(); await api("/api/config",{gps_mode:f.gps_mode,gps_host:f.gps_host,gps_port:f.gps_port,gps_proto:f.gps_proto,gps_serial:f.gps_serial,gps_baud:f.gps_baud}); }); }
 document.querySelectorAll("input[name=gpsm],#gProto,#gHost,#gPort,#gSerial,#gBaud").forEach(e=>e.addEventListener("change",gpsSave));
 checkBlockers();

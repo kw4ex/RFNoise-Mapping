@@ -149,10 +149,28 @@ def open_url(url):
 
 
 def open_path(path, reveal=False):
-    """Open a folder/file with the computer's normal program (or show it in Finder/Explorer)."""
+    """Open a folder/file with the computer's normal program (or show it in Finder/Explorer).
+    3.0.0v: returns True/False as before, and remembers WHY it failed in OPEN_ERR so the screen can say so."""
+    global OPEN_ERR
+    OPEN_ERR = ""
     try:
         if C.IS_MAC:
-            subprocess.Popen(["open", "-R", path] if reveal else ["open", path])
+            tries = [["open", "-R", path]] if reveal else [["open", path]]
+            if reveal:      # if that does not work: ask Finder itself, then just open the folder
+                esc = path.replace("\\", "\\\\").replace('"', '\\"')
+                tries.append(["osascript", "-e", 'tell application "Finder" to reveal POSIX file "%s"' % esc, "-e", 'tell application "Finder" to activate'])
+                tries.append(["open", os.path.dirname(path)])
+            for cmd in tries:
+                try:
+                    r = subprocess.run(cmd, capture_output=True, text=True, timeout=8)
+                except Exception as e:
+                    OPEN_ERR = "%s: %s" % (cmd[0], e)
+                    continue
+                if r.returncode == 0:
+                    return True
+                OPEN_ERR = ("%s said: %s" % (cmd[0], (r.stderr or r.stdout or "code %s" % r.returncode).strip()))[:300]
+                L.warn("could not show %s with %s: %s" % (path, cmd[0], OPEN_ERR))
+            return False
         elif C.IS_WIN:
             if reveal:
                 subprocess.Popen(["explorer", f"/select,{os.path.normpath(path)}"])
@@ -162,8 +180,12 @@ def open_path(path, reveal=False):
             subprocess.Popen(["xdg-open", os.path.dirname(path) if reveal else path],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True
-    except Exception:
+    except Exception as e:
+        OPEN_ERR = str(e)[:300]
         return False
+
+
+OPEN_ERR = ""
 
 
 def dist_m(a, b):
@@ -1867,7 +1889,8 @@ class Handler(BaseHTTPRequestHandler):
             folder = {"data": APP.data, "drives": APP.drives_dir, "maps": APP.maps_dir,
                       "exports": APP.exports_dir, "backups": APP.backups_dir,
                       "recordings": APP.rec_dir, "logs": L.log_dir()}.get(b.get("which"), APP.data)
-            return {"ok": open_path(folder)}
+            ok = open_path(folder)
+            return {"ok": ok, "error": "" if ok else OPEN_ERR or "The computer would not open the folder."}
         if path == "/api/reveal":
             kind = b.get("kind")
             folder = {"map": APP.maps_dir, "drive": APP.drives_dir, "export": APP.exports_dir,
@@ -1877,7 +1900,8 @@ class Handler(BaseHTTPRequestHandler):
             p = os.path.join(folder, os.path.basename(b.get("file", "")))
             if not os.path.exists(p):
                 raise ValueError("File not found")
-            return {"ok": open_path(p, reveal=True)}
+            ok = open_path(p, reveal=True)
+            return {"ok": ok, "error": "" if ok else OPEN_ERR or "The computer would not show the file."}
         if path == "/api/email":
             return dict(ok=True, **APP.email(b.get("file", ""), str(b.get("to", "")).strip(),
                                              bool(b.get("zip", True))))
