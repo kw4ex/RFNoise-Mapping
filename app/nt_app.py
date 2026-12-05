@@ -57,6 +57,7 @@ DEFAULT_CONFIG = {
     "gps_mode": "iphone",            # iphone | usb
     "gps_host": "172.20.10.1",       # the iPhone's usual address on its own Personal Hotspot
     "gps_port": 11123,               # GPS2IP's usual port
+    "email_method": "auto",           # how the Email button works: auto (Mail / Outlook, file attached) | default (the computer's email program, blank email) | gmail (Gmail in the browser)
     "gps_proto": "tcp",              # tcp: the program connects to the phone | udp: the phone sends to this computer
     "gps_serial": "",
     "gps_baud": 9600,
@@ -1131,7 +1132,7 @@ class App:
         return res
 
     # ---- email
-    def email(self, fname, to, zip_it=True, subject=None, body=None):
+    def email(self, fname, to, zip_it=True, subject=None, body=None, method=None):
         path = safe_name(fname, self.maps_dir, (".html",))
         attach = path
         if zip_it:
@@ -1142,9 +1143,12 @@ class App:
         body = body or ("Attached is an RFI Trail. Open the file in any web browser "
                         "(Safari, Chrome, Edge). Blue dots are weak signal, red dots are strong. "
                         "Tap a dot for details." + (" Unzip it first." if zip_it else ""))
+        method = method or self.cfg.get("email_method", "auto")
         ok = False
         try:
-            if C.IS_MAC:
+            if method in ("default", "gmail"):
+                pass                                   # the person chose a program that cannot take an attachment by itself: skip the automatic step
+            elif C.IS_MAC:
                 script = ('on run argv\n'
                           'tell application "Mail"\n'
                           'set m to make new outgoing message with properties {subject:item 1 of argv, '
@@ -1175,11 +1179,16 @@ class App:
                     "message": "A new email opened with the file attached. Check it and press Send."}
         # Fallback that always works: open a blank draft and show the file so it can be dragged in
         from urllib.parse import quote
-        webbrowser.open(f"mailto:{quote(to or '')}?subject={quote(subject)}&body={quote(body)}")
+        if method == "gmail":
+            webbrowser.open("https://mail.google.com/mail/?view=cm&fs=1&to=%s&su=%s&body=%s" % (quote(to or ""), quote(subject), quote(body)))
+            what = "Gmail opened in your browser with a blank email"
+        else:
+            webbrowser.open(f"mailto:{quote(to or '')}?subject={quote(subject)}&body={quote(body)}")
+            what = "A blank email opened in your computer's email program"
         open_path(attach, reveal=True)
+        why = "" if method in ("default", "gmail") else "Your email program could not be controlled automatically. "
         return {"method": "fallback", "file": os.path.basename(attach),
-                "message": "Your email program could not be controlled automatically. A blank email was "
-                           "opened and the file is shown in a folder window: drag the file into the email."}
+                "message": why + what + " and the file is shown in a folder window: drag the file into the email (it is called %s)." % os.path.basename(attach)}
 
 
 APP = App()
@@ -1513,6 +1522,13 @@ class Handler(BaseHTTPRequestHandler):
                 if b"/*nt-help*/" not in data and b"</body>" in data:
                     data = data.replace(b"</body>", make_map.help_block().encode("utf-8") + b"</body>", 1)
                 hdr = {}
+                if q.get("zip"):                                              # 3.0.0w: the same map, zipped (email systems often block .html files)
+                    import io
+                    buf = io.BytesIO()
+                    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+                        z.writestr(os.path.basename(p), data)
+                    hdr["Content-Disposition"] = f'attachment; filename="{os.path.basename(p)[:-5]}.zip"'
+                    return self._send(200, buf.getvalue(), "application/zip", hdr)
                 if q.get("download"):
                     hdr["Content-Disposition"] = f'attachment; filename="{os.path.basename(p)}"'
                 return self._send(200, data, "text/html; charset=utf-8", hdr)
@@ -1903,8 +1919,11 @@ class Handler(BaseHTTPRequestHandler):
             ok = open_path(p, reveal=True)
             return {"ok": ok, "error": "" if ok else OPEN_ERR or "The computer would not show the file."}
         if path == "/api/email":
+            m = str(b.get("method") or "")
+            if m in ("auto", "default", "gmail"):
+                APP.update_cfg({"email_method": m})
             return dict(ok=True, **APP.email(b.get("file", ""), str(b.get("to", "")).strip(),
-                                             bool(b.get("zip", True))))
+                                             bool(b.get("zip", True)), method=m or None))
         if path == "/api/backup":
             out = APP.backup()
             open_path(out, reveal=True)

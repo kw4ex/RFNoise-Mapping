@@ -1136,7 +1136,11 @@ body.only-slot #pracBanner{display:none !important}
  <div class="mut" id="emFile"></div>
  <div class="row"><div style="flex:1"><label>Send to (optional, you can type it in the email)</label><br><input type="text" id="emTo" style="width:100%" placeholder="name@example.com"></div></div>
  <label class="chk"><input type="checkbox" id="emZip" checked> <span>Put the map in a .zip first (recommended: many email systems block .html attachments)</span></label>
- <div class="mut">This opens a new email in your email program with the file attached. You press Send. If it cannot, the file is shown in a folder so you can drag it into an email.</div>
+ <div class="row"><div style="flex:1"><label for="emMethod">Which email program?</label><br><select id="emMethod" style="width:100%">
+   <option value="auto">Apple Mail or Outlook: the file is attached for me</option>
+   <option value="default">My computer's usual email program: a blank email opens, I drag the file in</option>
+   <option value="gmail">Gmail in my web browser: a blank email opens, I drag the file in</option></select></div></div>
+ <div class="mut">A new email opens and you press Send. For the last two choices the program also shows the file in a folder window so you can drag it into the email. Your choice is remembered.</div>
  <div class="row" style="justify-content:flex-end"><button onclick="dlgEmail.close()">Cancel</button><button class="pri" onclick="sendEmail()">Create email</button></div>
 </dialog>
 
@@ -1326,7 +1330,7 @@ async function findHl2(){
 function hl2GainReset(){ $("hl2g").value=15; gainChanged("hl2"); }
 
 /* ---------- slots: four live panadapters ---------- */
-const PAGE_VER="3.0.0v";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
+const PAGE_VER="3.0.0w";        /* the version of this page: it must match the program version shown in the top bar */ try{ document.getElementById("aboutVer").textContent="v"+PAGE_VER; }catch(e){}
 
 /* ----- sound settings (2.0.0a): AGC-off volume, AGC strength, AGC recovery speed ----- */
 let AUDIO_T=null, audioTimer=0;
@@ -2137,6 +2141,7 @@ async function viewSpeed(v){ SL.speed=v; try{ await api("/api/slices/speed",{spe
 
 
 function fillForm(cfg){
+  window.EMAIL_METHOD=cfg.email_method||"auto";
   $("route").value=cfg.route_name||""; $("practice").checked=!!cfg.practice;
   (document.querySelector(`input[name=gpsm][value=${cfg.gps_mode}]`)||document.querySelector("input[name=gpsm][value=usb]")).checked=true;
   $("gHost").value=cfg.gps_host; $("gPort").value=cfg.gps_port; $("gProto").value=(cfg.gps_proto==="udp"?"udp":"tcp"); $("gBaud").value=cfg.gps_baud;
@@ -2314,6 +2319,7 @@ function renderMaps(list){
      <a class="btn" href="/maps/${u}" target="_blank">Open / view</a>
      <a class="btn" href="/maps/${u}?print=1" target="_blank">Print / PDF</a>
      <a class="btn" href="/maps/${u}?download=1">Save a copy</a>
+     <a class="btn" href="/maps/${u}?zip=1">Save as .zip</a>
      <button class="sm" onclick="openEmail('${esc(m.file)}')">Email</button>
      <button class="sm" onclick="reveal('map','${esc(m.file)}')">Show in folder</button>
    </td></tr>`;}).join("");
@@ -2577,10 +2583,10 @@ async function quitApp(){
   if(!confirm(msg))return; await guard(()=>api("/api/quit",{})); window.__quit=true; try{window.close();}catch(e){} document.body.innerHTML="<p style='padding:30px;font-size:18px'>RFI Trail has quit. You can close this tab.</p>"; }
 
 /* ---------- email / notes / check ---------- */
-function openEmail(f){emailFile=f;$("emFile").textContent=f;dlgEmail.showModal();}
+function openEmail(f){emailFile=f;$("emFile").textContent=f;try{ $("emMethod").value=window.EMAIL_METHOD||"auto"; }catch(e){} dlgEmail.showModal();}
 async function sendEmail(){
-  await guard(async()=>{const r=await api("/api/email",{file:emailFile,to:$("emTo").value,zip:$("emZip").checked});
-    dlgEmail.close(); toast(esc(r.message)+" (file: "+esc(r.file)+")",14000); await refreshDrivesOnly();});
+  await guard(async()=>{const r=await api("/api/email",{file:emailFile,to:$("emTo").value,zip:$("emZip").checked,method:$("emMethod").value});
+    window.EMAIL_METHOD=$("emMethod").value; dlgEmail.close(); toast(esc(r.message)+" (file: "+esc(r.file)+")",14000); await refreshDrivesOnly();});
 }
 function editNotes(f){notesFile=f;const d=window._drives[f];$("nName").value=d.name;$("nNotes").value=d.notes||"";dlgNotes.showModal();}
 async function saveNotes(){await guard(async()=>{await api("/api/drive/meta",{file:notesFile,name:$("nName").value,notes:$("nNotes").value});dlgNotes.close();await refreshDrivesOnly();});}
@@ -3044,7 +3050,7 @@ let PAN_VFO=null, PAN_VFO_ST={}; try{ PAN_VFO_ST=JSON.parse(localStorage.getItem
 try{ PAN_VFO=vfoMake($("panWrap"),PAN_VFO_ST,()=>{ try{localStorage.setItem("ntPanVfo",JSON.stringify(PAN_VFO_ST));}catch(e){} },44); $("panVfoBtn").onclick=()=>{ PAN_VFO_ST.hide=!PAN_VFO_ST.hide; try{localStorage.setItem("ntPanVfo",JSON.stringify(PAN_VFO_ST));}catch(e){} PAN_VFO._place(); }; window.addEventListener("resize",()=>{ try{ PAN_VFO._place(); for(let i=0;i<4;i++){ const d=slotEl(i), m=d&&d.querySelector(".slmtr"); if(m&&m._place) m._place(); } for(let i=0;i<4;i++){ const d=slotEl(i); if(d&&d._vfo) d._vfo._place(); } }catch(e){} }); }catch(e){}
 /* ---------- wiring ---------- */
 document.querySelectorAll("input[name=gpsm]").forEach(r=>r.onchange=showGpsFields);
-/* 3.0.0v: every GPS choice is saved the moment it changes, so the live GPS link switches at once (before, it kept using the old setting until something else saved) */
+/* 3.0.0w: every GPS choice is saved the moment it changes, so the live GPS link switches at once (before, it kept using the old setting until something else saved) */
 function gpsSave(){ guard(async()=>{ const f=readForm(); await api("/api/config",{gps_mode:f.gps_mode,gps_host:f.gps_host,gps_port:f.gps_port,gps_proto:f.gps_proto,gps_serial:f.gps_serial,gps_baud:f.gps_baud}); }); }
 document.querySelectorAll("input[name=gpsm],#gProto,#gHost,#gPort,#gSerial,#gBaud").forEach(e=>e.addEventListener("change",gpsSave));
 checkBlockers();
