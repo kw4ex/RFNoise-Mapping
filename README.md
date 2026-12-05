@@ -6,21 +6,21 @@ RFI Trail logs the signal level on up to four frequencies you choose, together w
 
 ![The RFI Trail control panel (in Practice mode, with a simulated FlexRadio)](docs/images/panel.png)
 
-> **Status (3.0.0u, a testing release):** shared as is, no warranty, use at your own risk. Tested on a Windows 11 PC and an Apple-silicon MacBook with a real **ANAN-7000DLE MkIII** and a real **FLEX-6700** (and, in the RF Noise Map versions, a real SDRplay RSP1 and Hermes Lite 2). an **RTL-SDR Blog V3** dongle (and an SDRplay) on the Mac, on FM, weather and VHF/UHF; **HF with the dongle, and CAT radios (Icom, Yaesu, Kenwood, Elecraft), have been tried only against simulated radios.** A full real-world noise-hunting drive is the next milestone. Reports are welcome on the [Issues](../../issues) page.
+> **Status (3.0.0w, a testing release):** shared as is, no warranty, use at your own risk. Tested on a Windows 11 PC and an Apple-silicon MacBook with a real **ANAN-7000DLE MkIII** and a real **FLEX-6700** (and, in the RF Noise Map versions, a real SDRplay RSP1 and Hermes Lite 2). an **RTL-SDR Blog V3** dongle (and an SDRplay) on the Mac, on FM, weather and VHF/UHF; **HF with the dongle, and CAT radios (Icom, Yaesu, Kenwood, Elecraft), have been tried only against simulated radios.** A full real-world noise-hunting drive is the next milestone. Reports are welcome on the [Issues](../../issues) page.
 
 **Read the story:** [The Story of RFI Trail](docs/The-Story-of-RFI-Trail.md) ([PDF](docs/guides/The-Story-of-RFI-Trail.pdf)): the idea, the road bumps, and what it does today. **How it is built:** [How RFI Trail is built, and why](docs/How-RFI-Trail-Works.md) ([PDF](docs/guides/How-RFI-Trail-Works.pdf)): the pieces, the flow, how failures are kept apart, and what the design costs. **User guide:** [PDF](docs/guides/RFI_Trail_User_Guide.pdf) (it is also built into the program: press **Help & guide**).
 
 ## Download and install
 
-The newest version (3.0.0u) can be downloaded straight from this page with the links below. (Older versions are on the [Releases](../../releases) page.)
+The newest version (3.0.0w) can be downloaded straight from this page with the links below. (Older versions are on the [Releases](../../releases) page.)
 
 **Windows 10 / 11**
-1. Download [`RFI_Trail_Windows_v3.0.0u.zip`](https://github.com/kw4ex/RFNoise-Mapping/raw/main/downloads/RFI_Trail_Windows_v3.0.0u.zip) and unzip it.
+1. Download [`RFI_Trail_Windows_v3.0.0w.zip`](https://github.com/kw4ex/RFNoise-Mapping/raw/main/downloads/RFI_Trail_Windows_v3.0.0w.zip) and unzip it.
 2. Double-click `Install_RFI_Trail_Windows.bat`. It tells you what it is about to do before each step, and the usual answer is just Enter.
 3. At the end, say yes to the firewall question if you use a network radio (ANAN, Hermes Lite 2, FlexRadio).
 
 **Mac**
-1. Download [`RFI_Trail_Mac_v3.0.0u.zip`](https://github.com/kw4ex/RFNoise-Mapping/raw/main/downloads/RFI_Trail_Mac_v3.0.0u.zip) and unzip it.
+1. Download [`RFI_Trail_Mac_v3.0.0w.zip`](https://github.com/kw4ex/RFNoise-Mapping/raw/main/downloads/RFI_Trail_Mac_v3.0.0w.zip) and unzip it.
 2. Open the `mac` folder and double-click `Install_RFI_Trail.command`. If macOS says it "cannot be opened because Apple cannot check it", that is normal: click **Done**, then open **Apple menu > System Settings > Privacy & Security**, scroll down and click **Open Anyway**, enter your password and click **Open**. It is only needed the first time. Step-by-step with all the clicks: `START_HERE.txt` in the zip.
 
 First try: press **Settings**, then **Try a practice drive + map**. No radio is needed.
@@ -32,9 +32,9 @@ First try: press **Settings**, then **Try a practice drive + map**. No radio is 
 - **Calibration belongs to the radio,** not the slot.
 - **Starting a second copy offers a choice:** Close, Close & Restart, or Just show running program (a copy that is logging is never closed).
 - Fixes found in field testing: no more black console windows flashing on Windows, the map can no longer cover the Hardware window, leftover helpers are cleaned up, the logger ends and saves if the control panel disappears.
-- **Added since 3.0.0 (3.0.0l to 3.0.0u):** a second RTL-SDR dongle is found when the first is already open; the ANAN's **Detail per frequency** setting is available (lower it on Wi-Fi); GPS apps that send by **UDP** (such as NMEA Send Location) and apps that mix their sentences (GPS Metrics) work; the GPS message names an app that sends too slowly; the Hardware screen is tidier; and the Mac install steps explain the "cannot be opened" message; a USB GPS with no fix is described correctly; and the Hermes Lite 2 reconnects by itself after a power cycle (no need to press Find radios).
+- **Added since 3.0.0 (3.0.0l to 3.0.0w):** a second RTL-SDR dongle is found when the first is already open; the ANAN's **Detail per frequency** setting is available (lower it on Wi-Fi); GPS apps that send by **UDP** (such as NMEA Send Location) and apps that mix their sentences (GPS Metrics) work; the GPS message names an app that sends too slowly; the Hardware screen is tidier; and the Mac install steps explain the "cannot be opened" message; a USB GPS with no fix is described correctly; the Hermes Lite 2 reconnects by itself after a power cycle (no need to press Find radios); maps can be saved as a **.zip**; the **Email** button lets you pick Apple Mail or Outlook, your usual email program, or Gmail; and "Show in folder" on the Mac tries other ways and says why when it cannot.
 
-The details are in the [3.0.0u release notes](docs/release-notes/v3.0.0u.md) (and the [3.0.0 notes](docs/release-notes/v3.0.0.md)).
+The details are in the [3.0.0w release notes](docs/release-notes/v3.0.0w.md) (and the [3.0.0 notes](docs/release-notes/v3.0.0.md)).
 
 ## What it does
 
