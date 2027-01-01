@@ -56,8 +56,8 @@ th{background:#f0f3f7}
 <h2 id="install">2. Download and install</h2>
 <p>RFI Trail comes as <b>one download for each kind of computer</b>. Each one is a zip file with a short <span class="k">START_HERE.txt</span> inside. No account is needed, and nothing is sent anywhere.</p>
 <ul>
- <li><b>Mac:</b> <span class="k">RFI_Trail_Mac_v3.0.0w.zip</span> (the folder of the same name is the unzipped copy)</li>
- <li><b>Windows 10 / 11:</b> <span class="k">RFI_Trail_Windows_v3.0.0w.zip</span></li>
+ <li><b>Mac:</b> <span class="k">RFI_Trail_Mac_v3.0.0zg.zip</span> (the folder of the same name is the unzipped copy)</li>
+ <li><b>Windows 10 / 11:</b> <span class="k">RFI_Trail_Windows_v3.0.0zg.zip</span></li>
 </ul>
 <div class="box tip">The installer works as an <b>update</b> too: run the newer package's installer and it replaces the program and keeps your drives, maps, recordings and settings.</div>
 
@@ -297,8 +297,8 @@ If you do not see <b>Open Anyway</b>, double-click the installer once more, clic
 
 <h3>Tuning with the mouse or trackpad</h3>
 <ul>
- <li>Scroll on a picture, or two-finger swipe on a Mac, to tune. On a Mac, <b>swipe up raises the frequency</b>. If that feels backwards for you, untick <b>Swipe up = frequency up</b> in <b>Settings</b>.</li>
- <li>Click or drag on the picture to tune. The padlock on a slot locks its frequency against accidents.</li>
+ <li>Scroll on a picture, or two-finger swipe on a Mac, to tune. On a Mac, <b>swipe up raises the frequency</b>. If that feels backwards for you, untick <b>Swipe up = frequency up</b> in <b>Settings</b>. The <b>Swipe sensitivity</b> slider in Settings sets how far a swipe must travel for each step (slide left for more steps); it works at once.</li>
+ <li>Click or drag on the picture to tune (on a Flex picture that is not re-centred, the tuning bar follows your pointer: drag right for higher). The padlock on a slot locks its frequency against accidents.</li>
 </ul>
 
 <h3>Listening</h3>
@@ -360,6 +360,7 @@ If you do not see <b>Open Anyway</b>, double-click the installer once more, clic
  <li>Do <b>not</b> put the radio on the Wi-Fi side or set the adapter as &ldquo;Off&rdquo;. Leave <b>Wi-Fi</b> connected as it is. You do <b>not</b> need to drag the adapter above Wi-Fi in the service order, and the Mac does not need to share its internet with the radio.</li>
  <li>If macOS asks whether the program may <b>find and connect to devices on your local network</b>, press <b>Allow</b>. (If you pressed Don&rsquo;t Allow by mistake: <b>System Settings &rarr; Privacy &amp; Security &rarr; Local Network</b>, switch the program, Terminal or Python on.)</li>
  <li>In the program tick <b>Hermes Lite 2</b> and press <span class="btn">Find my radio</span>. It says which port it found the radio on. If it does not: check the green dot again, wait another 30 seconds, then press the button again. As a last step type the radio&rsquo;s address (the <b>169.254&hellip;</b> number shown in the radio&rsquo;s own setup, or found by the button once) into the address box.</li>
+ <li><b>A Flex (or other network radio) says &ldquo;No route to host&rdquo;, but SmartSDR reaches it from this Mac.</b> The address is right and the network is fine; macOS is blocking the program (its background copy) from the local network, and a background copy cannot show macOS&rsquo;s permission question. The program now notices this and does the next step <b>by itself, once</b>: a red message shows for a moment, <b>Terminal</b> starts out of sight (its icon shows in the Dock), and the page reloads after about 20 seconds. (If it does not, or you want to do it yourself, press <span class="btn">Fix through Terminal</span> in the slot&rsquo;s message.) After an install or update this can happen once more, because macOS treats the rebuilt program as new. If macOS asks whether Terminal may find devices on your local network, press <b>Allow</b>. Leave Terminal running (do not quit it) while you use the program; it closes by itself when you close the program&rsquo;s browser page. When you quit, macOS may also ask whether Terminal may control Google Chrome (or Safari): press <b>Allow</b>, so the program can close its own browser tab. (Manual way: <b>System Settings &rarr; Privacy &amp; Security &rarr; Local Network</b>, switch Terminal or Python on.) The next time you start from the icon, the background copy is used again; press the button again if the message returns.</li>
  <li>If the Mac firewall is on (<b>System Settings &rarr; Network &rarr; Firewall</b>), allow incoming connections for the program or Python when asked. Radio data comes in as many small UDP packets.</li>
 </ol>
 Only <b>one program</b> can use the radio at a time: close Thetis or SDR Console on the Mac first. A radio that is still sending to another program does not answer a second program&rsquo;s search.</div>
@@ -377,6 +378,7 @@ Only <b>one program</b> can use the radio at a time: close Thetis or SDR Console
  <li><b>HF with the V3:</b> below about 24&nbsp;MHz the program switches the dongle into its <b>direct sampling</b> mode by itself (the V3&rsquo;s HF input). HF is weaker than VHF on these dongles; leave the V3&rsquo;s bias tee off unless your antenna needs power.</li>
 </ol>
 <div class="box tip"><b>Good to know.</b> Use a <b>powered USB hub</b> for more than one dongle, keep the hub and its cables away from the antennas (ferrite beads on the cables help), and expect a little radio noise from the hub itself. Dongle slots show a live picture, play sound and record, like the SDRplay. The <b>Best use</b> section above lists the catches. Levels from different dongles are not directly comparable (different gain), so compare a place only with readings from the <b>same slot</b>. With four dongles streaming together, test a short drive at home first.</div>
+<div class="box tip"><b>How many Flex slots?</b> A FlexRadio can run only as many slots as it has slices (receivers): <b>2</b> on a 6100, 6300 or 6400, <b>4</b> on a 6500, 6600 or 8400, <b>8</b> on a 6700 or 8600. Switch a slot to <b>Off</b> and, after a few seconds, its slice goes back to the radio so another slot can use it. If a slot still says &ldquo;no room for another slice&rdquo;, SmartSDR (or another program) is holding the rest.</div>
 <div class="box tip"><b>Slots 1&ndash;4.</b> The slots are described in full in <b>The four slots</b> above. In short: each frequency is a full panadapter with a waterfall; pick <b>Off</b> or a radio for each; two slots on the same SDRplay or dongle take turns (click the one you want); Hermes slots have sound and WAV recording even while you drive.</div>
 
 <h2 id="maps">8. Make, view, print, save and email maps</h2>

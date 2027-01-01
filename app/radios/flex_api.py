@@ -22,6 +22,7 @@ NOT YET TRIED ON A REAL FLEX: it is tested against a pretend radio (cat_sim.Fake
 import collections
 import os
 import socket
+import sys
 import struct
 import threading
 import time
@@ -191,8 +192,12 @@ class FlexLink:
         try:
             self.tcp = socket.create_connection((self.host, self.port), timeout=timeout)
         except OSError as e:
-            raise FlexError("Could not connect to the Flex at %s (%s). Check the address, that the radio is on, "
-                            "and that this computer is on the same network." % (self.host, e))
+            msg = ("Could not connect to the Flex at %s (%s). Check the address, that the radio is on, "
+                   "and that this computer is on the same network." % (self.host, e))
+            if sys.platform == "darwin" and getattr(e, "errno", None) in (65, 1):
+                msg += (" If SmartSDR reaches the radio from this Mac, macOS is blocking this program from the local network: "
+                        "use the Fix through Terminal button.")
+            raise FlexError(msg)
         self.tcp.settimeout(0.5)
         self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.udp.bind(("", 0))
@@ -778,6 +783,25 @@ class FlexApi:
         if not self.pid:
             _log("warn", "Flex: slice %d made, but the radio did not say which panadapter it is on, so there will be no spectrum picture." % idx)
         return idx
+
+    def release(self):
+        """3.0.0y: give this slot's slice (and its own panadapter) back to the radio, so another slot can use the room.
+        A Flex 6300 has only 2 slices: a slot that was switched off used to keep its slice until the program closed."""
+        L = self.link
+        idx, pid = self.idx, self.pid
+        self.idx = None
+        self.pid = None
+        try:
+            if idx is not None and idx in L.created:
+                L.cmd("slice remove %d" % idx, timeout=2.0)
+                L.created.remove(idx)
+            if pid and pid in L.made_pans:
+                L.cmd("display panafall remove %s" % pid, timeout=2.0)
+                L.made_pans.remove(pid)
+        except Exception as e:
+            _log("warn", "Flex: could not give a slice back to the radio (%s)." % e)
+        L.fail_until = 0.0                    # another slot that was refused may try again now
+        _log("info", "Flex: gave slice %s back to the radio (its slot was switched off)." % idx)
 
     def read_freq(self):
         i = self._slice()

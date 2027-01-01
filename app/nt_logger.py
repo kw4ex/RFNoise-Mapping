@@ -1318,6 +1318,12 @@ class MultiRadio:
                 t.start()
             for t in ths:
                 t.join(timeout=10)
+        for rn, r in list(self.radios.items()):            # 3.0.0y: slots that were switched off hand their Flex slice back
+            if hasattr(r, "release_idle"):
+                try:
+                    r.release_idle({chans[i].get("slot", i) for i in groups.get(rn, [])})
+                except Exception:
+                    pass
         for i in range(len(chans)):
             if out[i] is None:
                 out[i] = (float("nan"), time.time(), None)

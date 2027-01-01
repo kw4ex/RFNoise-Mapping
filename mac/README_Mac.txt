@@ -1,4 +1,4 @@
-RFI Trail 3.0.0w - Mac
+RFI Trail 3.0.0zg - Mac
 ================================================================
 Design and on-air testing by KW4EX. No warranty. Use at your own risk.
 Not made or approved by SDRplay, Apple or any radio maker.
@@ -43,7 +43,7 @@ WHAT IS NEW SINCE 2.0.0a (versions b to k)
   - GPS wording now fits whichever phone app you use (GPS2IP, NMEA Gps...). "Hide unused" hides slots with no radio.
   - Point at anything and press ? for help. The top bar and the Compact and Car views are tidier (no wrapping or overlap).
   - Map pages: the boxes fold up to their title, and the colour bar is a two-handle slider for Min and Max.
-    The full list is in docs/release-notes/v3.0.0w.md.
+    The full list is in docs/release-notes/v3.0.0zg.md.
   - RTL-SDR dongles have the full live view (spectrum, waterfall, zoom, sound, squelch, gain). There is no Live button any more:
     every radio that can listen is live all the time, and where two slots share one tuner you touch the slot you want.
     FM broadcast plays in wide FM by itself. The dongle's centre spike no longer fools the meter. No more sound dropouts.
@@ -58,7 +58,7 @@ WHAT YOU NEED
     library (the installer offers to help). Practice mode and maps need neither.
 
 INSTALL - STEP BY STEP
-  1. You need the Mac download: RFI_Trail_Mac_v3.0.0w (a folder, or the zip of the same name).
+  1. You need the Mac download: RFI_Trail_Mac_v3.0.0zg (a folder, or the zip of the same name).
   2. If it is a zip, open Downloads and double-click it to unzip it. Keep the folders
      "mac" and "app" together.
   3. Open the "mac" folder. Double-click  Install_RFI_Trail.command  (first time only, macOS may
@@ -84,6 +84,15 @@ IF macOS WILL NOT OPEN THE INSTALLER  (normal, and only the first time)
   Privacy & Security (the button shows up after a blocked try, and for a while afterwards).
   You only do this once. It also clears the warning for the other files in the same folder.
 
+WHAT TO EXPECT AFTER INSTALLING (normal, not a fault)
+  If you use a FlexRadio, the first time RFI Trail starts after an install or update,
+  macOS may block the program from the local network. RFI Trail notices this and
+  restarts itself through Terminal, by itself, once. You will see a red message for
+  a moment, Terminal starts out of sight (its icon shows in the Dock), and the page reloads after about 20 seconds.
+  If macOS asks "Terminal would like to find devices on your local network", press
+  Allow. Leave Terminal running (do not quit it) while you use RFI Trail; it closes by itself
+  when you close the program. The installer says the same before it starts and at the end.
+
 WHAT THE INSTALLER MENU OFFERS (you can run it as often as you like)
   1) Install or update. This also repairs a broken install.
   2) Check my setup and make a support file. Changes nothing. It lists what is
@@ -105,9 +114,16 @@ HERMES LITE 2 ON A MAC (NETWORK SETUP)
     4. If macOS asks to allow "devices on your local network", press Allow. If
        you refused: System Settings > Privacy & Security > Local Network, switch
        the program (or Terminal / Python) on.
-    5. If the Mac firewall is on (System Settings > Network > Firewall), allow
+    5. A Flex says "No route to host" although SmartSDR reaches it from this Mac:
+       macOS is blocking the program from the local network. The program notices
+       this and restarts itself through Terminal, by itself, once: a Terminal
+       Terminal starts out of sight (icon in the Dock) and the page reloads after about 20 seconds (this can
+       happen once after each install or update). If it does not, press "Fix
+       through Terminal" in the slot's message. If macOS asks, press Allow. Leave the Terminal window open while you use the
+       program (it closes itself when the program closes).
+    6. If the Mac firewall is on (System Settings > Network > Firewall), allow
        incoming connections for the program or Python.
-    6. In the program tick Hermes Lite 2 and press "Find my radio". It names the
+    7. In the program tick Hermes Lite 2 and press "Find my radio". It names the
        port where it found the radio. If not, wait 30 seconds and try again, or
        type the radio's address in the box.
   Only one program at a time can use the radio: close Thetis / SDR Console first.

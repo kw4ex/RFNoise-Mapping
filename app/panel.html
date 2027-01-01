@@ -818,6 +818,7 @@ body.only-slot #pracBanner{display:none !important}
    <label class="mut" style="margin:0" title="How often the Hermes pictures refresh. Smooth uses more of the computer and the network.">Hermes picture</label><select id="viewSpd" class="sm" onchange="viewSpeed(this.value)"><option value="smooth">Smooth</option><option value="normal" selected>Normal</option><option value="light">Light (saves effort)</option></select>
    <label class="chk" title="Show or hide the S-meter in the lower right of each slot. The Highest meter in the top bar stays."><input type="checkbox" id="mShow" onchange="meterShow(this.checked)" checked> <span><b>S-meters</b> in the slots</span></label>
    <label class="chk" title="Which way the two-finger swipe (or mouse wheel) tunes. Ticked: swiping UP raises the frequency, swiping DOWN lowers it. Untick for the other way round."><input type="checkbox" id="wheelRev" onchange="wheelRevSet(this.checked)"> <span><b>Swipe up = frequency up</b> <span class="mut">(trackpad and mouse wheel)</span></span></label>
+   <label class="chk" title="How far a two-finger swipe must travel for each step of the frequency. Slide left = more sensitive (more steps per swipe), right = less sensitive. It takes effect at once and is remembered. The mouse wheel is not affected (one notch = one step)."><span><b>Swipe sensitivity</b></span> <input type="range" id="wheelPx" min="20" max="120" step="5" style="width:130px;vertical-align:middle" oninput="wheelPxSet(this.value)"> <span class="mut" id="wheelPxV"></span></label>
    <label class="chk" title="Tick to hide the slots that have no radio assigned, here and in the top bar and meters, so only the slots in use are shown. Untick to see them all again. You can always give a slot a radio in Hardware setup (Slots)."><input type="checkbox" id="hideEmpty" onchange="hideEmptySet(this.checked)"> <span><b>Hide unused slots</b></span></label>
    <button class="sm" id="bSlCompact" onclick="slCompact()" title="All four slots on one screen: pictures only">Compact view (all 4 on one screen)</button>
    <button class="sm" id="bSlStop" onclick="slStop()" style="display:none" title="Lets other programs use the radio. Press Start live view (above the slots) to take it back.">&#9632; Free the radios for other programs</button>
@@ -1531,6 +1532,18 @@ function vfoText(hz){ if(!(hz>0)) return "-"; const r=Math.round(hz), m=Math.flo
 function vfoSet(b,hz){ if(!b) return; const t=vfoText(hz), n=b.querySelector(".vfon"); if(n.textContent!==t){ n.textContent=t; b._place&&b._place(); } }
 let WHEEL_REV=(()=>{ try{ const v=localStorage.getItem("ntWheelRev"); if(v==="1"||v==="0") return v==="1"; }catch(e){} return /Mac/i.test(navigator.platform||navigator.userAgent||""); })();   // on a Mac two-finger "swipe up" is reported as scrolling down, so tuning is reversed unless you turn it off
 function wheelRevSet(on){ WHEEL_REV=!!on; const c=$("wheelRev"); if(c) c.checked=WHEEL_REV; try{ localStorage.setItem("ntWheelRev",WHEEL_REV?"1":"0"); }catch(e){} }
+/* 3.0.0zg: a trackpad sends dozens of tiny wheel events per swipe, and a little sideways wobble flips the sign. Collect them: sideways
+   swipes never tune, a step is made only for each WHEEL_PX of up/down movement (a mouse wheel notch is one step), at most 3 steps at once,
+   and the collected movement is dropped after a short pause. Returns the number of steps (+ = higher frequency). */
+let _wAcc=0,_wT=0;
+let WHEEL_PX=(()=>{ try{ const v=parseInt(localStorage.getItem("ntWheelPx")); if(v>=20&&v<=120) return v; }catch(e){} return 40; })();      /* pixels of swipe for one step; the person can change it in Settings while running */
+function wheelPxSet(v){ v=Math.max(20,Math.min(120,parseInt(v)||40)); WHEEL_PX=v; _wAcc=0; try{ localStorage.setItem("ntWheelPx",String(v)); }catch(e){} const r=$("wheelPx"), t=$("wheelPxV"); if(r) r.value=v; if(t) t.textContent=v<=30?"very sensitive":v<=45?"sensitive":v<=70?"medium":"less sensitive"; }
+function wheelSteps(e){ const now=Date.now(); if(now-_wT>250) _wAcc=0; _wT=now;
+  const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?400:1), dx=e.deltaX;
+  if(Math.abs(dx)>Math.abs(dy)) return 0;
+  let n; if(Math.abs(dy)>=50){ _wAcc=0; n=dy>0?1:-1; }      /* one mouse-wheel notch = one step */
+  else { _wAcc+=dy; n=Math.trunc(_wAcc/WHEEL_PX); if(!n) return 0; _wAcc-=n*WHEEL_PX; }
+  return Math.max(-3,Math.min(3,-n))*(e.webkitDirectionInvertedFromDevice?-1:1)*(WHEEL_REV?-1:1); }
 function wheelDir(e){ return (e.deltaY<0?1:-1)*(e.webkitDirectionInvertedFromDevice?-1:1)*(WHEEL_REV?-1:1); }
 function slotInit(i,d){ const q=s=>d.querySelector(s), p=slp(i);
   const fi=q(".slF"), wi=q(".slW"), ri=q(".slR"), st=q(".slStep"), ms=q(".slsMode"), cv=q(".slsp");
@@ -1542,7 +1555,7 @@ function slotInit(i,d){ const q=s=>d.querySelector(s), p=slp(i);
   q(".slDn").onclick=()=>move(-1); q(".slUp").onclick=()=>move(1);
   st.value=p.step||"1"; st.onchange=()=>{ p.step=st.value; slpSave(); stepAttr(); };
   fi.onchange=()=>slotTune(i,{mhz:fi.value.trim()});
-  fi.onwheel=e=>{ e.preventDefault(); move(wheelDir(e)); };
+  fi.onwheel=e=>{ e.preventDefault(); const k=wheelSteps(e); if(k) move(k); };
   const stepAttr=()=>{ fi.step=String(stepNow()/1000); };          /* the box's own little arrows and Up/Down keys step by the chosen Step (they stepped by 1 MHz before) */
   stepAttr();
   fi.onkeydown=e=>{ if(e.key==="ArrowUp"||e.key==="ArrowDown"){ e.preventDefault(); move((e.key==="ArrowUp"?1:-1)*(e.shiftKey?10:1)); } };
@@ -1611,12 +1624,12 @@ function slotInit(i,d){ const q=s=>d.querySelector(s), p=slp(i);
   cv.style.touchAction="none";
   const inScale=e=>{ const r=cv.getBoundingClientRect(); return e.clientX-r.left<SCW; };
   cv.onwheel=e=>{ e.preventDefault(); if((e.ctrlKey||e.metaKey)&&(slIsFlex(i)||d._f)){ flexZoomBy(i,e.deltaY<0?1:-1); return; } if(inScale(e)){ const R=SLR[i]; if(!R) return; const mid=(R.lo+R.hi)/2, half=(R.hi-R.lo)/2*(e.deltaY<0?0.88:1.14);
-      p.auto=false; p.lo=mid-Math.max(10,Math.min(80,half)); p.hi=mid+Math.max(10,Math.min(80,half)); slpSave(); if(d._f) slDraw(i,d._f); } else move(wheelDir(e)); };
+      p.auto=false; p.lo=mid-Math.max(10,Math.min(80,half)); p.hi=mid+Math.max(10,Math.min(80,half)); slpSave(); if(d._f) slDraw(i,d._f); } else { const k=wheelSteps(e); if(k) move(k); } };
   cv.ondblclick=e=>{ if(inScale(e)){ p.auto=true; slpSave(); if(d._f) slDraw(i,d._f); } };
   cv.onpointerdown=e=>{ if(e.button>0) return; const r=cv.getBoundingClientRect();
     if(inScale(e)){ const R=SLR[i]; if(!R) return; cv._sd={y0:e.clientY,lo:R.lo,hi:R.hi,h:r.height}; try{cv.setPointerCapture(e.pointerId);}catch(_){} return; }
     const m=cv._map; if(!m) return;
-    cv._drag={x0:e.clientX,f0:cur(),hzpp:m.span/r.width,moved:false,clickHz:m.w0+(e.clientX-r.left)/r.width*m.span,c0:(d._f&&d._f.center)||0};
+    cv._drag={x0:e.clientX,f0:cur(),hzpp:m.span/r.width,moved:false,sgn:(slIsFlex(i)&&!p.ffollow)?1:-1,clickHz:m.w0+(e.clientX-r.left)/r.width*m.span,c0:(d._f&&d._f.center)||0};
     { const fx=(e.clientX-r.left)/r.width, pad=8/r.width;       // grabbing the green tuning bar itself: it follows the pointer, so you can drag it onto a signal
       if(!d._pan&&m.bx0!==undefined&&fx>=m.bx0-pad&&fx<=m.bx1+pad&&!slMarkAt(cv,e)){ cv._drag.bar=true; cv._drag.off=cv._drag.clickHz-cv._drag.f0*1e6; } }
     try{cv.setPointerCapture(e.pointerId);}catch(_){} cv.style.cursor="grabbing"; };
@@ -1627,7 +1640,7 @@ function slotInit(i,d){ const q=s=>d.querySelector(s), p=slp(i);
     const dx=e.clientX-g.x0; if(Math.abs(dx)>4) g.moved=true;
     if(g.moved&&d._pan){ p.pc=Math.max(1e4,Math.round((g.c0-dx*g.hzpp)/100)*100); slpSave(); slPanPost({center:p.pc},d._rad); return; }
     if(g.moved&&g.bar){ const r2=cv.getBoundingClientRect(), hz=cv._map.w0+(e.clientX-r2.left)/r2.width*cv._map.span-g.off, nv=snapMHz(hz,stepNow()); fi.value=String(nv); slotTune(i,{mhz:String(nv)},90); return; }
-    if(g.moved){ const nv=snapMHz(g.f0*1e6-dx*g.hzpp,stepNow()); fi.value=String(nv); slotTune(i,{mhz:String(nv)},90); } };
+    if(g.moved){ const nv=snapMHz(g.f0*1e6+g.sgn*dx*g.hzpp,stepNow());      /* 3.0.0zg: on a Flex picture that does not re-centre, the tuning bar follows the pointer (drag right = higher) */ fi.value=String(nv); slotTune(i,{mhz:String(nv)},90); } };
   cv.onpointerup=cv.onpointercancel=e=>{ if(cv._sd){ cv._sd=null; slpSave(); return; }
     const g=cv._drag; cv._drag=null; cv.style.cursor="grab";
     if(g&&!g.moved){ const mk=slMarkAt(cv,e); if(mk){ slGoFreq(i,mk[0],mk[3]); return; }
@@ -1852,12 +1865,26 @@ function slDraw(i,f,force){
 }
 
 /* ----- one pass over the four panels, many times a second ----- */
+function macBlockFix(msg){    /* 3.0.0x: macOS "No route to host" to a radio on the same network = Local Network permission; offer the Terminal restart */
+  if(!/Errno 65|No route to host/i.test(String(msg||""))||!/Mac/i.test(navigator.platform||navigator.userAgent||"")) return "";
+  if(/Restarting through Terminal automatically/i.test(String(msg||""))){      /* 3.0.0zg: the program started the Terminal restart by itself */
+    if(!window._macAutoReload){ window._macAutoReload=1;
+      toast("macOS is blocking the local network for the background copy, so RFI Trail is restarting itself through Terminal. Terminal starts out of sight (its icon stays in the Dock): if macOS asks whether Terminal may find devices on your local network, press <b>Allow</b>. This page reloads by itself in about 20 seconds.",20000);
+      setTimeout(()=>{ try{ location.reload(); }catch(e){} },20000); }
+    return "<br><b>Restarting through Terminal by itself... this page reloads in about 20 seconds.</b>"; }
+  return "<br><button class='sm macFix' style='margin-top:6px;font-size:14px;padding:6px 12px' title='Restarts RFI Trail through the Terminal program. macOS lets Terminal use your local network (it may ask once: press Allow). Use this when SmartSDR reaches your radio from this Mac but RFI Trail says No route to host.' onclick='macTerminalFix(this)'>Fix through Terminal</button>"; }
+async function macTerminalFix(btn){
+  btn.disabled=true; btn.textContent="Opening Terminal... (a few seconds)";
+  toast("Opening Terminal and restarting RFI Trail there. If macOS asks whether Terminal may find devices on your local network, press <b>Allow</b>. This page reloads by itself.",15000);
+  try{ const r=await api0("/api/terminal_restart",{}); if(r&&r.ok===false) throw new Error(r.error||"failed"); }
+  catch(e){ btn.disabled=false; btn.textContent="Fix through Terminal"; toast("Could not open Terminal: "+esc(e.message),9000); return; }
+  setTimeout(()=>{ try{ location.reload(); }catch(e){} },20000); }
 function slMsg(i){ if(SL.manualStop) return "Live view is stopped. Press <b>Start live view</b> (above) to use the radio again.";
   { const w=(SL.warn||{})[i+1]; if(w) return "This slot cannot be used: "+esc(w)+"<br><span style='font-size:12px'>Change this slot's Radio in its header (above), or tick that radio in <b>Hardware setup</b>. The other slots keep running.</span>"; }
   if(SL.starting) return !$("practice").checked?"Starting logging... (a few seconds)":"Starting the radio... (a few seconds)";      /* the SDRplay and the dongles are not restarted by Start logging */
   if(PAN&&PAN.on) return "The wide panadapter below is using the radio. Press its Stop button and this slot comes back.";
   if(!$("practice").checked&&!useSdr()&&!useHl2()&&!useRtl()&&!useAnan()&&!CAT.some(c=>c.model)) return "Tick a radio under <b>Your radios</b> in box 1 above (or use Practice mode).";
-  if(SL.startErr) return "The radio is not available: "+esc(SL.startErr)+"<br><span style='font-size:12px'>Change the slot's frequency or Radio in the slot's header (above) to fix this. Trying again every 15 seconds.</span>";
+  if(SL.startErr) return "The radio is not available: "+esc(SL.startErr)+"<br><span style='font-size:12px'>Change the slot's frequency or Radio in the slot's header (above) to fix this. Trying again every 15 seconds.</span>"+macBlockFix(SL.startErr);
   return "Waiting for the radio..."; }
 function slRender(j){
   if(!formFilled) return;
@@ -1866,7 +1893,7 @@ function slRender(j){
   ensureSlots(); slMemRender(); const calEls=[...document.querySelectorAll(".cc")];
   for(let i=0;i<4;i++){ const d=slotEl(i), p=slp(i), c=slotCh(i), q=s=>d.querySelector(s), liveI=slLiveOf(radOf(i));
     const sdNow=c>=0&&isSdSlot(i)&&(!SL.logging||!$("practice").checked);
-    const f0=sdNow?(d._frozen||null):(c>=0?SL.byCh[c]:null);
+    const f0=sdNow?(d._frozen||null):(c>=0?SL.byCh[i]:null);      /* 3.0.0zg: pictures are labelled with the slot's own number, not its place among the filled slots (they differ when an earlier slot is empty) */
     let f=f0;
     if(sdNow){ if(liveI===i&&!(f0&&Date.now()-f0._at<2500)) f=null; }       // the live slot's picture must be fresh; the others keep their last picture
     else if(f0){ const s=SL.seen[c]; if(!s||s.seq!==f0.seq) SL.seen[c]={seq:f0.seq,at:Date.now()}; else if(Date.now()-s.at>2500) f=null; }   // a picture that stopped updating is not shown as live
@@ -1956,7 +1983,7 @@ function slRender(j){
   slEngine(); slPanAudioSync();
 }
 function sdMsg(i,liveI){ if(liveI!==i) return "This slot shares its radio (one tuner) with another slot, which is showing now. <b>Click this slot</b> to switch to it.";
-  const e2=slp2(radOf(i)).err; if(e2) return "The radio is not available: "+esc(e2)+"<br><span style='font-size:12px'>Trying again every 15 seconds.</span>";
+  const e2=slp2(radOf(i)).err; if(e2) return "The radio is not available: "+esc(e2)+"<br><span style='font-size:12px'>Trying again every 15 seconds.</span>"+macBlockFix(e2);
   return "Starting the radio... (a few seconds)"; }
 function slScope(i,cv,c){ const F=slFit(cv); if(!F) return; const g=cv.getContext("2d"), W=F.W, H=F.H, sc=F.sc; g.fillStyle="#0b1620"; g.fillRect(0,0,W,H);
   const o=SLS.ch[c], vol=slp(i).vol>0&&!slp(i).mute;
@@ -1998,7 +2025,7 @@ document.addEventListener("keydown",function(e){
   if(e.key==="?"&&!e.ctrlKey&&!e.altKey&&!e.metaKey){ e.preventDefault(); if(document.getElementById("helpTip")) helpKeyHide(); else helpKeyShow(); } });
 function hideEmptySet(on){ document.body.classList.toggle("hide-empty",!!on); for(const k of ["hideEmpty","hideEmpty2"]){ const c=$(k); if(c) c.checked=!!on; } try{ localStorage.setItem("ntHideEmpty",on?"1":"0"); }catch(e){} }
 try{ hideEmptySet(localStorage.getItem("ntHideEmpty")==="1"); }catch(e){}
-try{ const _wr=$("wheelRev"); if(_wr) _wr.checked=WHEEL_REV; }catch(e){}
+try{ const _wr=$("wheelRev"); if(_wr) _wr.checked=WHEEL_REV; wheelPxSet(WHEEL_PX); }catch(e){}
 function slCompact(){ const on=!COMPACT; COMPACT=on; try{ localStorage.setItem("ntCompact",on?"1":"0"); }catch(e){} viewApply();
   if(on) $("cSlices").scrollIntoView({behavior:"smooth",block:"start"}); }
 
@@ -2072,7 +2099,7 @@ let slsSyncT=null; function slsSyncSoon(){ clearTimeout(slsSyncT); slsSyncT=setT
 async function slsSync(){
   if(SL.syncBusy||!SL.live) return; SL.syncBusy=true;
   try{
-    const want={}; for(let i=0;i<4;i++){ const c=slotCh(i); if(c>=0&&SL.byCh[c]&&(slRadioFor(i,SL.byCh[c])==="hl2"||slRadioFor(i,SL.byCh[c])==="anan"||/^cat[1-4]$/.test(slRadioFor(i,SL.byCh[c])))&&slp(i).vol>0&&!slp(i).mute&&!MUTE_ALL&&(!POPSLOT||POPSLOT===i+1)&&!popClaimed(i)) want[c]=i; }
+    const want={}; for(let i=0;i<4;i++){ const c=slotCh(i); if(c>=0&&SL.byCh[i]&&(slRadioFor(i,SL.byCh[i])==="hl2"||slRadioFor(i,SL.byCh[i])==="anan"||/^cat[1-4]$/.test(slRadioFor(i,SL.byCh[i])))&&slp(i).vol>0&&!slp(i).mute&&!MUTE_ALL&&(!POPSLOT||POPSLOT===i+1)&&!popClaimed(i)) want[c]=i; }
     for(const c in want){ const i=want[c], o=slsChan(+c), st=SLS.sound[c]||{};
       if(!st.listen&&Date.now()-o.req>2500){ o.req=Date.now(); SLS.mine[c]=true; await api("/api/slices/listen",Object.assign({channel:+c,on:true},slsPrefs(i))); }
       o.on=true; if(!o.timer) slsPoll(+c); slsGainSet(i);
@@ -3029,7 +3056,7 @@ function panWire(){
     e.preventDefault(); if(PAN.viewOnly)return;
     if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){            // two-finger sideways swipe on a trackpad: slide the view
       const r=oc.getBoundingClientRect(); panSetCenter(Math.round((PAN.center+e.deltaX/r.width*PAN.rate)/100)*100);
-    } else panSetTune(PAN.tune+wheelDir(e)*PAN.step);
+    } else { const k=wheelSteps(e); if(k) panSetTune(PAN.tune+k*PAN.step); }
   },{passive:false});
 }
 

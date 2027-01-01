@@ -374,6 +374,33 @@ class CatRadio:
             self._freqs.pop(key, None); self._mf.pop(key, None)
             return float("nan")
 
+    def release_idle(self, active):
+        """3.0.0y: a Flex in Control mode keeps one slice per slot. Slots that have been off for a few seconds hand
+        their slice back, so the radio has room for another slot (a 6300 has only 2)."""
+        if self.mode != "control" or not is_flex(self.model) or not self._apis:
+            return
+        now = time.time()
+        idle = self.__dict__.setdefault("_idle_since", {})
+        for key in list(self._apis):
+            if key in active:
+                idle.pop(key, None)
+                continue
+            t0 = idle.setdefault(key, now)
+            if now - t0 < 3.0:
+                continue                      # it may only be switching: wait a moment
+            api = self._apis.pop(key)
+            idle.pop(key, None)
+            self._freqs.pop(key, None); self._mf.pop(key, None)
+            try:
+                api.release()
+                if api is not self.d:
+                    try:
+                        self.link.apis.remove(api)
+                    except ValueError:
+                        pass
+            except Exception:
+                pass
+
     def audio_for(self, key):
         """The Flex slice's sound source for slot `key`, or None when this radio cannot give sound (not a Flex in Control mode,
         or the slot has not been measured yet)."""

@@ -319,6 +319,18 @@ This will:
 Nothing is sent anywhere. Everything it does is written to a log that is kept:
    ~/RFI Trail/Logs/   (if anything goes wrong it explains the likely cause)
 You can run this installer again at any time.
+
+WHAT TO EXPECT AFTER THE INSTALL (please read - it is normal, not a fault):
+  * If you use a FlexRadio, the first time RFI Trail starts after an install or update,
+    macOS may block the program from your local network. RFI Trail notices this and
+    restarts itself through the Terminal program, by itself, once.
+  * You will see: a red message for a moment, then Terminal starts out of sight (its icon shows in the Dock), and the
+    RFI Trail page reloads by itself after about 20 seconds.
+  * If macOS asks "Terminal would like to find devices on your local network",
+    press ALLOW. That is the only thing you need to do.
+  * Leave Terminal running (do not quit it) while you use RFI Trail. It closes by itself
+    when you close the program.
+  * After a later install or update the same thing can happen once more.
 EOF
 echo
 ask "Ready to start?" || pause_exit 0
@@ -830,5 +842,12 @@ if [ "$RADIO_OK" = "0" ]; then
   say "  Radio driver: not set up yet. Run this installer again and answer y at STEP 3 when you are ready."
 fi
 echo "============================================================"
+echo
+echo "REMINDER - what to expect when RFI Trail starts (normal, not a fault):"
+echo "  If you use a FlexRadio, Terminal may start by itself, out of sight (its icon shows in the Dock), and the page reloads"
+echo "  after about 20 seconds. If macOS asks whether Terminal may find devices on your"
+echo "  local network, press ALLOW. Leave Terminal running; it closes by itself"
+echo "  when you close RFI Trail."
+echo
 if ask "Open RFI Trail now?"; then open "$APPBUNDLE"; fi
 if [ "${#WARNINGS[@]}" -eq 0 ]; then close_window 6; else close_window 30; fi          # always closes by itself; with warnings it waits longer so they can be read

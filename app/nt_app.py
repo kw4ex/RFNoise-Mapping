@@ -21,7 +21,9 @@ import csv
 import json
 import math
 import os
+import re
 import secrets
+import socket
 import subprocess
 import sys
 import threading
@@ -1132,6 +1134,107 @@ class App:
         return res
 
     # ---- email
+    def terminal_restart(self):
+        """3.0.0x (Mac): macOS sometimes blocks the background copy of the program from the local network
+        ("No route to host" to a radio that SmartSDR reaches fine). A copy started from Terminal is allowed, because
+        Terminal can show macOS's permission question. Write a small starter and open it in Terminal; it closes the
+        background copy, then runs the program inside Terminal."""
+        if not C.IS_MAC:
+            return {"ok": False, "error": "This fix is only for the Mac."}
+        import shlex
+        py = sys.executable
+        script = os.path.join(self.data, "Start_RFI_Trail_in_Terminal.command")
+        job = "com.kw4ex.rfitrail"
+        text = ("#!/bin/bash\n"
+                "# Made by RFI Trail. Starts the program from Terminal, which macOS lets use the local network.\n"
+                "# keep the window out of sight: minimise it a moment after it opens (Terminal stays running in the Dock)\n"
+                "( sleep 1; /usr/bin/osascript -e 'tell application \"Terminal\" to set miniaturized of (every window whose name contains \"Start_RFI_Trail_in_Terminal\") to true' >/dev/null 2>&1 ) &\n"
+                "clear\n"
+                "echo 'RFI Trail is restarting through Terminal.'\n"
+                "echo 'If macOS asks whether Terminal may find devices on your local network, press Allow.'\n"
+                "echo 'Leave Terminal running while you use RFI Trail. It closes by itself when the program closes.'\n"
+                "echo\n"
+                "export NT_VIA_TERMINAL=1\n"
+                "cd %s || exit 1\n"
+                "( %s nt_app.py --stop >/dev/null 2>&1 & )\n"
+                "sleep 1\n"
+                "launchctl bootout \"gui/$(id -u)/%s\" >/dev/null 2>&1\n"
+                "launchctl remove %s >/dev/null 2>&1\n"
+                "sleep 3\n"
+                "%s nt_app.py\n"
+                "# close this window a moment after the shell has ended, from a separate session, so that Terminal has\n"
+                "# no running process left to ask about (no 'terminate running processes?' question)\n"
+                "%s -c \"import subprocess;subprocess.Popen(['/usr/bin/osascript','-e','delay 2','-e','tell application \\\"Terminal\\\" to close (every window whose name contains \\\"Start_RFI_Trail_in_Terminal\\\")'],start_new_session=True,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\" >/dev/null 2>&1\n"
+                "exit 0\n") % (shlex.quote(HERE), shlex.quote(py), job, job, shlex.quote(py), shlex.quote(py))
+        try:
+            with open(script, "w") as f:
+                f.write(text)
+            os.chmod(script, 0o755)
+            subprocess.Popen(["open", "-g", "-j", "-a", "Terminal", script], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception as e:
+            return {"ok": False, "error": "Could not open Terminal: %s" % e}
+        return {"ok": True, "file": script}
+
+    def local_network_blocked(self):
+        """3.0.0zg (Mac): at start-up, can this copy reach the Flex it is set to use? A refusal like 'No route to host' (or
+        'not permitted') to an address SmartSDR can reach means macOS is blocking the background copy."""
+        for r in (self.cfg.get("cat_radios") or []):
+            ip = str((r or {}).get("port") or "").strip()
+            if not str((r or {}).get("model") or "").lower().startswith("flex") or not re.match(r"^\d{1,3}(\.\d{1,3}){3}$", ip):
+                continue
+            try:
+                socket.create_connection((ip, 4992), timeout=1.5).close()
+            except OSError as e:
+                if getattr(e, "errno", None) in (65, 1):
+                    return "Could not connect to the Flex at %s ([Errno %s] %s)" % (ip, e.errno, e.strerror)
+            except Exception:
+                pass
+        return ""
+
+    def startup_terminal_restart(self):
+        """Called before the browser page is opened: if macOS blocks this background copy, restart through Terminal now, so
+        the person sees one clean start (no page that opens, closes and opens again). True = restarting, do not open the page."""
+        try:
+            if not C.IS_MAC or os.environ.get("NT_VIA_TERMINAL") == "1" or not self.cfg.get("auto_terminal_fix", True):
+                return False
+            msg = self.local_network_blocked()
+            return bool(msg and self.auto_terminal_fix(msg))
+        except Exception:
+            return False
+
+    AUTO_FIX_NOTE = "Restarting through Terminal automatically now; this page reloads by itself."
+
+    def auto_terminal_fix(self, msg):
+        """3.0.0zg (Mac): when the radio cannot be reached because macOS blocks the background copy from the local
+        network, do the Terminal restart by itself, once (never in a loop). Returns the note to show, or ''."""
+        try:
+            m = str(msg or "")
+            if not (C.IS_MAC and ("Errno 65" in m or "No route to host" in m)):
+                return ""
+            if os.environ.get("NT_VIA_TERMINAL") == "1":      # already running from Terminal: a real address problem
+                return ""
+            if not self.cfg.get("auto_terminal_fix", True):
+                return ""
+            if getattr(self, "_auto_fix_done", False):           # once for each start of the program
+                return ""
+            stamp = os.path.join(self.settings_dir, "auto_terminal_fix.txt")
+            now = time.time()
+            try:
+                last = float(open(stamp).read().strip() or 0)
+            except Exception:
+                last = 0.0
+            if now - last < 60:                                # a second copy asking within a minute: no loop
+                return ""
+            self._auto_fix_done = True
+            with open(stamp, "w") as f:
+                f.write(str(now))
+            L.info("macOS is blocking the local network for this copy: restarting through Terminal automatically")
+            r = self.terminal_restart()
+            return self.AUTO_FIX_NOTE if r.get("ok") else ""
+        except Exception:
+            return ""
+
     def email(self, fname, to, zip_it=True, subject=None, body=None, method=None):
         path = safe_name(fname, self.maps_dir, (".html",))
         attach = path
@@ -1581,15 +1684,20 @@ class Handler(BaseHTTPRequestHandler):
         try:
             return self._json(self.route_post(path, body))
         except ValueError as e:
-            return self._fail(e)
+            return self._fail(self._with_auto_fix(e))
         except (ConnectionError, BrokenPipeError, TimeoutError):
             return                      # the browser closed or reloaded the page mid-answer: nothing to report
         except Exception as e:
             L.exception("request %s" % path)
-            return self._fail(f"{type(e).__name__}: {e}", 500)
+            return self._fail(self._with_auto_fix(f"{type(e).__name__}: {e}"), 500)
         finally:
             if hold:
                 GPSMON.hold = False
+
+    def _with_auto_fix(self, e):
+        m = str(e)
+        note = APP.auto_terminal_fix(m)
+        return m + " " + note if note else m
 
     def route_post(self, path, b):
         if path == "/api/mute":
@@ -1907,6 +2015,8 @@ class Handler(BaseHTTPRequestHandler):
                       "recordings": APP.rec_dir, "logs": L.log_dir()}.get(b.get("which"), APP.data)
             ok = open_path(folder)
             return {"ok": ok, "error": "" if ok else OPEN_ERR or "The computer would not open the folder."}
+        if path == "/api/terminal_restart":
+            return APP.terminal_restart()
         if path == "/api/reveal":
             kind = b.get("kind")
             folder = {"map": APP.maps_dir, "drive": APP.drives_dir, "export": APP.exports_dir,
@@ -2343,7 +2453,9 @@ def main():
     url = f"http://localhost:{port}/"
     print(f"RFI Trail {C.VERSION} is running at {url}\nData folder: {APP.data}\nLeave this running; "
           "use the Quit button in the window (or close this) when finished.", flush=True)
-    if not args.no_browser:
+    if not args.no_browser and APP.startup_terminal_restart():
+        print("macOS blocks this copy from the local network: restarting through Terminal (out of sight); the page opens from there.", flush=True)
+    elif not args.no_browser:
         threading.Timer(0.6, lambda: open_url(url)).start()
     try:
         srv.serve_forever()
